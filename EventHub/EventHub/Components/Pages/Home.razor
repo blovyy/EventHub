@@ -1,12 +1,88 @@
 ﻿@page "/"
+@rendermode InteractiveServer
 
-<div class="hero">
+<PageTitle>Главная - EventHub</PageTitle>
+
+<!-- ГЕРОЙ-СЕКЦИЯ (шапка) -->
+<section class="hero">
     <div class="container">
-        <h1>Приложение для мероприятий</h1>
-        <p class="lead">Создавайте и управляйте событиями легко</p>
-        <div class="hero-buttons">
-            <a href="/events" class="btn btn-primary">Смотреть мероприятия</a>
-            <a href="/create" class="btn btn-outline">Создать событие</a>
+        <div class="hero-content">
+            <h1 class="animate-fade-in">
+                Организуйте мероприятия
+                <span class="gradient-text">легко и красиво</span>
+            </h1>
+            <p class="hero-subtitle animate-fade-in-delay">
+                Создавайте события, управляйте участниками, продавайте билеты
+                и получайте обратную связь в одном месте
+            </p>
+
+            <div class="hero-buttons animate-fade-in-delay-3">
+                <a href="/create" class="btn btn-primary btn-large">
+                    ✨ Создать мероприятие
+                </a>
+                <a href="/events" class="btn btn-outline btn-large">
+                    📋 Посмотреть все
+                </a>
+            </div>
         </div>
     </div>
-</div>
+</section>
+
+<!-- СЕКЦИЯ "КАК ЭТО РАБОТАЕТ" -->
+<section class="how-it-works">
+    <div class="container">
+        <div class="section-header">
+            <span class="section-badge">Простой процесс</span>
+            <h2>Как организовать мероприятие</h2>
+            <p class="section-description">Всего 4 шага до идеального события</p>
+        </div>
+
+        <div class="steps-grid">
+            <div class="step-card animate-on-scroll">
+                <div class="step-number">1</div>
+                <h3>Создайте событие</h3>
+                <p>Заполните название, дату, описание и загрузите обложку</p>
+                <div class="step-time">~ 2 минуты</div>
+            </div>
+
+            <div class="step-card animate-on-scroll">
+                <div class="step-number">2</div>
+                <h3>Настройте билеты</h3>
+                <p>Выберите типы билетов, цены и добавьте промокоды</p>
+                <div class="step-time">~ 3 минуты</div>
+            </div>
+
+            <div class="step-card animate-on-scroll">
+                <div class="step-number">3</div>
+                <h3>Пригласите гостей</h3>
+                <p>Отправьте ссылку, запустите рекламу или продавайте билеты</p>
+                <div class="step-time">~ 1 минута</div>
+            </div>
+
+            <div class="step-card animate-on-scroll">
+                <div class="step-number">4</div>
+                <h3>Проведите и анализируйте</h3>
+                <p>Отмечайте пришедших, собирайте отзывы и смотрите статистику</p>
+                <div class="step-time">В реальном времени</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- СЕКЦИЯ ПРИЗЫВА К ДЕЙСТВИЮ (CTA) -->
+<section class="cta">
+    <div class="container">
+        <h2 class="animate-fade-in">Готовы организовать мероприятие?</h2>
+        <p class="cta-text animate-fade-in-delay">
+            Создайте своё первое событие бесплатно прямо сейчас
+        </p>
+        <div class="cta-buttons animate-fade-in-delay-2">
+            <a href="/create" class="btn btn-primary btn-large">
+                ✨ Создать мероприятие
+            </a>
+            <a href="/Account/Register" class="btn btn-outline btn-large">
+                📝 Зарегистрироваться
+            </a>
+        </div>
+    </div>
+</section>
