@@ -1,0 +1,115 @@
+﻿@page "/edit/{id:int}"
+@using EventHub.Data.Models
+@using EventHub.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Identity
+@using EventHub.Data
+@attribute [Authorize]
+
+@inject IEventService EventService
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Редактирование - EventHub</PageTitle>
+
+<div class="edit-container">
+    <h1>Редактирование мероприятия</h1>
+
+    @if (eventItem == null)
+    {
+        <p>Загрузка...</p>
+    }
+    else if (!isAuthorized)
+    {
+        <p>У вас нет прав для редактирования этого мероприятия</p>
+        <button class="btn-primary" @onclick="GoBack">Назад</button>
+    }
+    else
+    {
+        <EditForm Model="eventItem" OnValidSubmit="SaveEvent">
+            <div class="form-group">
+                <label>Название</label>
+                <InputText @bind-Value="eventItem.Title" class="form-control" />
+            </div>
+
+            <div class="form-group">
+                <label>Описание</label>
+                <InputTextArea @bind-Value="eventItem.Description" class="form-control" rows="5" />
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Дата начала</label>
+                    <InputDate @bind-Value="eventItem.StartDate" class="form-control" />
+                </div>
+
+                <div class="form-group">
+                    <label>Дата окончания</label>
+                    <InputDate @bind-Value="eventItem.EndDate" class="form-control" />
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Место</label>
+                <InputText @bind-Value="eventItem.Location" class="form-control" />
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Макс. участников</label>
+                    <InputNumber @bind-Value="eventItem.MaxParticipants" class="form-control" />
+                </div>
+
+                <div class="form-group">
+                    <label>Цена (₽)</label>
+                    <InputNumber @bind-Value="eventItem.Price" class="form-control" />
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="button" class="btn-secondary" @onclick="GoBack">Отмена</button>
+                <button type="submit" class="btn-primary">Сохранить</button>
+            </div>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Event? eventItem;
+    private bool isAuthorized = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEvent();
+    }
+
+    private async Task LoadEvent()
+    {
+        eventItem = await EventService.GetEventByIdAsync(Id);
+
+        if (eventItem != null)
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var user = await UserManager.GetUserAsync(authState.User);
+            isAuthorized = user?.Id == eventItem.OrganizerId;
+        }
+    }
+
+    private async Task SaveEvent()
+    {
+        if (eventItem != null && isAuthorized)
+        {
+            await EventService.UpdateEventAsync(Id, eventItem);
+            NavigationManager.NavigateTo($"/event/{Id}");
+        }
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo($"/event/{Id}");
+    }
+}

@@ -7,16 +7,17 @@ namespace EventHub.Services;
 
 public class ParticipantService : IParticipantService
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
 
-    public ParticipantService(ApplicationDbContext context)
+    public ParticipantService(IDbContextFactory<ApplicationDbContext> contextFactory)
     {
-        _context = context;
+        _contextFactory = contextFactory;
     }
 
     public async Task<List<Participant>> GetAllParticipantsAsync()
     {
-        return await _context.Participants
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Participants
             .Include(p => p.Event)
             .Include(p => p.User)
             .ToListAsync();
@@ -24,7 +25,8 @@ public class ParticipantService : IParticipantService
 
     public async Task<Participant?> GetParticipantByIdAsync(int id)
     {
-        return await _context.Participants
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Participants
             .Include(p => p.Event)
             .Include(p => p.User)
             .Include(p => p.Ticket)
@@ -33,47 +35,61 @@ public class ParticipantService : IParticipantService
 
     public async Task<List<Participant>> GetParticipantsByEventAsync(int eventId)
     {
-        return await _context.Participants
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Participants
             .Where(p => p.EventId == eventId)
             .Include(p => p.User)
             .Include(p => p.Ticket)
             .ToListAsync();
     }
 
+    public async Task<List<Participant>> GetParticipationsByUserAsync(string userId)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Participants
+            .Include(p => p.Event)
+            .Where(p => p.UserId == userId)
+            .ToListAsync();
+    }
+
     public async Task<Participant> RegisterParticipantAsync(Participant participant)
     {
+        await using var context = await _contextFactory.CreateDbContextAsync();
         participant.RegisteredAt = DateTime.UtcNow;
-        _context.Participants.Add(participant);
-        await _context.SaveChangesAsync();
+        context.Participants.Add(participant);
+        await context.SaveChangesAsync();
         return participant;
     }
 
     public async Task<bool> CheckInParticipantAsync(int id)
     {
-        var participant = await _context.Participants.FindAsync(id);
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var participant = await context.Participants.FindAsync(id);
         if (participant == null)
             return false;
 
         participant.IsCheckedIn = true;
         participant.CheckedInAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
+        await context.SaveChangesAsync();
         return true;
     }
 
     public async Task<bool> UnregisterParticipantAsync(int id)
     {
-        var participant = await _context.Participants.FindAsync(id);
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var participant = await context.Participants.FindAsync(id);
         if (participant == null)
             return false;
 
-        _context.Participants.Remove(participant);
-        await _context.SaveChangesAsync();
+        context.Participants.Remove(participant);
+        await context.SaveChangesAsync();
         return true;
     }
 
     public async Task<bool> IsUserRegisteredAsync(int eventId, string userId)
     {
-        return await _context.Participants
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Participants
             .AnyAsync(p => p.EventId == eventId && p.UserId == userId);
     }
 }

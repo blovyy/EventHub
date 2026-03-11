@@ -1,0 +1,209 @@
+﻿@page "/create"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using EventHub.Data
+@using EventHub.Data.Models
+@using EventHub.Services.Interfaces
+@using Microsoft.AspNetCore.Components.Authorization
+@attribute [Authorize]
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IEventService EventService
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject ILogger<CreateEvent> Logger
+
+<PageTitle>Создать мероприятие - EventHub</PageTitle>
+
+<div class="create-container">
+    @if (isLoading)
+    {
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>Загрузка...</p>
+        </div>
+    }
+    else if (user == null)
+    {
+        <div class="error-message">
+            <h2>⚠️ Не удалось загрузить данные пользователя</h2>
+            <p>Пожалуйста, попробуйте обновить страницу или выйти и войти снова</p>
+            <div class="error-actions">
+                <button class="btn-primary" @onclick="ReloadPage">🔄 Обновить страницу</button>
+                <a href="/Account/Logout" class="btn-secondary">🚪 Выйти</a>
+            </div>
+        </div>
+    }
+    else if (!IsProfileComplete)
+    {
+        <div class="profile-incomplete">
+            <div class="warning-icon">⚠️</div>
+            <h2>Профиль не заполнен</h2>
+            <p>Чтобы создавать мероприятия, нужно заполнить профиль</p>
+            <a href="/profile" class="btn-primary">Заполнить профиль</a>
+        </div>
+    }
+    else
+    {
+        <div class="create-card">
+            <h1 class="page-title">✨ Создать мероприятие</h1>
+
+            <EditForm Model="newEvent" OnValidSubmit="CreateEventMethod">
+                <DataAnnotationsValidator />
+
+                <div class="form-group">
+                    <label>Название мероприятия</label>
+                    <InputText @bind-Value="newEvent.Title" class="input-field" placeholder="Введите название" />
+                </div>
+
+                <div class="form-group">
+                    <label>Описание</label>
+                    <InputTextArea @bind-Value="newEvent.Description" class="input-field" rows="5" placeholder="Опишите мероприятие" />
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Дата начала</label>
+                        <InputDate @bind-Value="newEvent.StartDate" class="input-field" />
+                    </div>
+
+                    <div class="form-group">
+                        <label>Дата окончания</label>
+                        <InputDate @bind-Value="newEvent.EndDate" class="input-field" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Место проведения</label>
+                    <InputText @bind-Value="newEvent.Location" class="input-field" placeholder="Адрес или онлайн" />
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Макс. участников</label>
+                        <InputNumber @bind-Value="newEvent.MaxParticipants" class="input-field" min="1" />
+                    </div>
+
+                    <div class="form-group">
+                        <label>Цена билета (₽)</label>
+                        <InputNumber @bind-Value="newEvent.Price" class="input-field" min="0" step="100" />
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" @onclick="Cancel">Отмена</button>
+                    <button type="submit" class="btn-primary" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span>Создание...</span>
+                        }
+                        else
+                        {
+                            <span>Создать мероприятие</span>
+                        }
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    }
+</div>
+
+@code {
+    private ApplicationUser? user;
+    private bool isSubmitting = false;
+    private bool isLoading = true;
+
+    private Event newEvent = new Event
+    {
+        StartDate = DateTime.Now.AddDays(7),
+        EndDate = DateTime.Now.AddDays(7).AddHours(2),
+        MaxParticipants = 50,
+        Status = EventStatus.Published
+    };
+
+    private bool IsProfileComplete => !string.IsNullOrEmpty(user?.FirstName) &&
+                                      !string.IsNullOrEmpty(user?.LastName) &&
+                                      user?.DateOfBirth != null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Logger.LogInformation("CreateEvent OnInitializedAsync started");
+        await LoadUserData();
+    }
+
+    private async Task LoadUserData()
+    {
+        isLoading = true;
+        Logger.LogInformation("LoadUserData started");
+
+        try
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var authUser = authState.User;
+
+            Logger.LogInformation($"Auth state: {authUser.Identity?.IsAuthenticated}");
+
+            if (authUser.Identity?.IsAuthenticated == true)
+            {
+                user = await UserManager.GetUserAsync(authUser);
+                Logger.LogInformation($"User loaded: {user?.UserName}");
+            }
+            else
+            {
+                Logger.LogWarning("User not authenticated");
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error loading user data");
+        }
+        finally
+        {
+            isLoading = false;
+            await InvokeAsync(StateHasChanged);
+            Logger.LogInformation("LoadUserData completed");
+        }
+    }
+
+    private async Task CreateEventMethod()
+    {
+        if (isSubmitting) return;
+
+        isSubmitting = true;
+        Logger.LogInformation("CreateEventMethod started");
+
+        try
+        {
+            if (user?.Id == null)
+            {
+                Logger.LogWarning("User ID is null, redirecting to login");
+                NavigationManager.NavigateTo("/Account/Login", true);
+                return;
+            }
+
+            newEvent.OrganizerId = user.Id;
+            await EventService.CreateEventAsync(newEvent);
+            Logger.LogInformation("Event created successfully");
+
+            NavigationManager.NavigateTo("/profile", true);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error creating event");
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        NavigationManager.NavigateTo("/events");
+    }
+
+    private void ReloadPage()
+    {
+        NavigationManager.NavigateTo("/create", true);
+    }
+}

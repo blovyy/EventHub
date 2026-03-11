@@ -1,4 +1,4 @@
-/* ===== ГОРИЗОНТАЛЬНОЕ МЕНЮ (БЕЗ РАЗРЫВОВ) ===== */
+/* ===== ГОРИЗОНТАЛЬНОЕ МЕНЮ ===== */
 
 .navbar {
     background: white;
@@ -6,6 +6,7 @@
     position: sticky;
     top: 0;
     z-index: 1000;
+    box-shadow: var(--shadow-sm);
 }
 
 .navbar-container {
@@ -96,11 +97,20 @@
     font-size: 1.1rem;
 }
 
-/* Кнопки входа/регистрации */
+/* Приветствие и кнопки */
 .nav-actions {
     display: flex;
-    gap: 0.8rem;
+    gap: 1rem;
     align-items: center;
+}
+
+.user-greeting {
+    color: var(--primary-dark);
+    font-weight: 500;
+    padding: 0.4rem 0.8rem;
+    background: var(--primary-soft);
+    border-radius: var(--radius-full);
+    font-size: 0.95rem;
 }
 
 .btn-login {
@@ -138,6 +148,23 @@
         transform: translateY(-1px);
     }
 
+.btn-logout {
+    padding: 0.4rem 1.2rem;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: #dc3545;
+    font-weight: 500;
+    border: 1px solid #dc3545;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 0.95rem;
+}
+
+    .btn-logout:hover {
+        background: #dc3545;
+        color: white;
+    }
+
 /* Адаптивность для мобильных */
 @media (max-width: 768px) {
     .navbar-toggler {
@@ -155,6 +182,8 @@
         gap: 1rem;
         box-shadow: var(--shadow-lg);
         border-top: 1px solid var(--border-light);
+        transform: translateY(0);
+        transition: all 0.3s ease;
     }
 
         .navbar-menu.collapsed {
@@ -177,8 +206,14 @@
         flex-direction: column;
     }
 
+    .user-greeting {
+        width: 100%;
+        text-align: center;
+    }
+
     .btn-login,
-    .btn-register {
+    .btn-register,
+    .btn-logout {
         width: 100%;
         text-align: center;
     }

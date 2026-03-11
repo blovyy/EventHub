@@ -1,0 +1,62 @@
+﻿@page "/event/{id:int}"
+@using EventHub.Data.Models
+@using EventHub.Services.Interfaces
+@inject IEventService EventService
+@inject NavigationManager NavigationManager
+
+<h1>Страница мероприятия</h1>
+
+@if (eventItem == null)
+{
+    <p>Загрузка...</p>
+}
+else
+{
+    <div>
+        <h2>@eventItem.Title</h2>
+        <p>@eventItem.Description</p>
+        <p>Дата: @eventItem.StartDate.ToString("dd.MM.yyyy")</p>
+        <p>Место: @eventItem.Location</p>
+
+        @if (eventItem.Price > 0)
+        {
+            <p>Цена: @eventItemPrice рублей</p>
+        }
+        else
+        {
+            <p>Цена: Бесплатно</p>
+        }
+
+        <p>Участников: @participantCount из @eventItem.MaxParticipants</p>
+
+        <button @onclick="GoBack">Назад</button>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Event? eventItem;
+    private int participantCount = 0;
+    private decimal eventItemPrice = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        eventItem = await EventService.GetEventByIdAsync(Id);
+
+        if (eventItem != null)
+        {
+            eventItemPrice = eventItem.Price;
+
+            if (eventItem.Participants != null)
+            {
+                participantCount = eventItem.Participants.Count;
+            }
+        }
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("/events");
+    }
+}

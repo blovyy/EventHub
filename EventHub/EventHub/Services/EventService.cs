@@ -7,51 +7,59 @@ namespace EventHub.Services;
 
 public class EventService : IEventService
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
 
-    public EventService(ApplicationDbContext context)
+    public EventService(IDbContextFactory<ApplicationDbContext> contextFactory)
     {
-        _context = context;
+        _contextFactory = contextFactory;
     }
 
+    // 1. Получить все мероприятия
     public async Task<List<Event>> GetAllEventsAsync()
     {
-        return await _context.Events
-            .Include(e => e.Organizer)
-            .Include(e => e.Participants)
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Events
             .OrderByDescending(e => e.StartDate)
             .ToListAsync();
     }
 
+    // 2. Получить мероприятие по ID
     public async Task<Event?> GetEventByIdAsync(int id)
     {
-        return await _context.Events
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Events
             .Include(e => e.Organizer)
             .Include(e => e.Participants)
-            .ThenInclude(p => p.User)
+                .ThenInclude(p => p.User)
             .Include(e => e.Tickets)
             .FirstOrDefaultAsync(e => e.Id == id);
     }
 
+    // 3. Получить мероприятия организатора
     public async Task<List<Event>> GetEventsByOrganizerAsync(string organizerId)
     {
-        return await _context.Events
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Events
             .Where(e => e.OrganizerId == organizerId)
             .OrderByDescending(e => e.StartDate)
             .ToListAsync();
     }
 
+    // 4. Создать мероприятие
     public async Task<Event> CreateEventAsync(Event eventItem)
     {
+        await using var context = await _contextFactory.CreateDbContextAsync();
         eventItem.CreatedAt = DateTime.UtcNow;
-        _context.Events.Add(eventItem);
-        await _context.SaveChangesAsync();
+        context.Events.Add(eventItem);
+        await context.SaveChangesAsync();
         return eventItem;
     }
 
+    // 5. Обновить мероприятие
     public async Task<Event?> UpdateEventAsync(int id, Event eventItem)
     {
-        var existingEvent = await _context.Events.FindAsync(id);
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var existingEvent = await context.Events.FindAsync(id);
         if (existingEvent == null)
             return null;
 
@@ -66,29 +74,35 @@ public class EventService : IEventService
         existingEvent.Status = eventItem.Status;
         existingEvent.UpdatedAt = DateTime.UtcNow;
 
-        await _context.SaveChangesAsync();
+        await context.SaveChangesAsync();
         return existingEvent;
     }
 
+    // 6. Удалить мероприятие
     public async Task<bool> DeleteEventAsync(int id)
     {
-        var eventItem = await _context.Events.FindAsync(id);
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var eventItem = await context.Events.FindAsync(id);
         if (eventItem == null)
             return false;
 
-        _context.Events.Remove(eventItem);
-        await _context.SaveChangesAsync();
+        context.Events.Remove(eventItem);
+        await context.SaveChangesAsync();
         return true;
     }
 
+    // 7. Проверить существование мероприятия
     public async Task<bool> EventExistsAsync(int id)
     {
-        return await _context.Events.AnyAsync(e => e.Id == id);
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Events.AnyAsync(e => e.Id == id);
     }
 
+    // 8. Получить предстоящие мероприятия
     public async Task<List<Event>> GetUpcomingEventsAsync(int count = 10)
     {
-        return await _context.Events
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Events
             .Where(e => e.StartDate > DateTime.UtcNow && e.Status == EventStatus.Published)
             .OrderBy(e => e.StartDate)
             .Take(count)

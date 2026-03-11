@@ -1,4 +1,11 @@
-﻿<div class="navbar">
+﻿@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Identity
+@using EventHub.Data
+@inject NavigationManager NavigationManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+
+<div class="navbar">
     <div class="navbar-container">
         <div class="navbar-brand">
             <a href="/" class="brand-link">
@@ -13,7 +20,7 @@
 
         <div class="navbar-menu @(collapseNavMenu ? "collapsed" : "")">
             <div class="nav-links">
-                <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
                     <span class="nav-icon">🏠</span>
                     <span class="nav-text">Главная</span>
                 </NavLink>
@@ -23,27 +30,69 @@
                     <span class="nav-text">Мероприятия</span>
                 </NavLink>
 
-                <NavLink class="nav-link" href="create">
-                    <span class="nav-icon">➕</span>
-                    <span class="nav-text">Создать</span>
-                </NavLink>
+                @if (isAuthenticated)
+                {
+                    <NavLink class="nav-link" href="/create">
+                        <span class="nav-icon">➕</span>
+                        <span class="nav-text">Создать</span>
+                    </NavLink>
 
-                <NavLink class="nav-link" href="profile">
-                    <span class="nav-icon">👤</span>
-                    <span class="nav-text">Профиль</span>
-                </NavLink>
+                    <NavLink class="nav-link" href="/profile">
+                        <span class="nav-icon">👤</span>
+                        <span class="nav-text">Профиль</span>
+                    </NavLink>
+                }
             </div>
 
             <div class="nav-actions">
-                <a href="/Account/Login" class="btn-login">Войти</a>
-                <a href="/Account/Register" class="btn-register">Регистрация</a>
+                @if (isAuthenticated)
+                {
+                    <span class="user-greeting">👋 @userName</span>
+                    <a href="/Account/Logout" class="btn-logout">🚪 Выйти</a>
+                }
+                else
+                {
+                    <a href="/Account/Login" class="btn-login">Войти</a>
+                    <a href="/Account/Register" class="btn-register">Регистрация</a>
+                }
             </div>
         </div>
     </div>
 </div>
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
     private bool collapseNavMenu = true;
+    private bool isAuthenticated = false;
+    private string userName = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CheckAuthentication();
+    }
+
+    private async Task CheckAuthentication()
+    {
+        if (AuthenticationState is not null)
+        {
+            var state = await AuthenticationState;
+            isAuthenticated = state.User.Identity?.IsAuthenticated ?? false;
+
+            if (isAuthenticated)
+            {
+                var user = await UserManager.GetUserAsync(state.User);
+                userName = user?.FirstName ?? state.User.Identity?.Name ?? "Пользователь";
+            }
+        }
+    }
+
+    private async Task Logout()
+    {
+        await SignInManager.SignOutAsync();
+        NavigationManager.NavigateTo("/", true);
+    }
 
     private void ToggleNavMenu()
     {

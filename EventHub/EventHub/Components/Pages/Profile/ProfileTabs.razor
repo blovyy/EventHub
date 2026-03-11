@@ -1,0 +1,46 @@
+﻿@namespace EventHub.Components.Pages.Profile
+
+<div class="profile-tabs">
+    @if (ActiveTab == "created")
+    {
+        <button class="tab-button active" @onclick="SetCreatedTab">
+            Мои мероприятия (@CreatedCount)
+        </button>
+    }
+    else
+    {
+        <button class="tab-button" @onclick="SetCreatedTab">
+            Мои мероприятия (@CreatedCount)
+        </button>
+    }
+
+    @if (ActiveTab == "registered")
+    {
+        <button class="tab-button active" @onclick="SetRegisteredTab">
+            Я участвую (@RegisteredCount)
+        </button>
+    }
+    else
+    {
+        <button class="tab-button" @onclick="SetRegisteredTab">
+            Я участвую (@RegisteredCount)
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public string ActiveTab { get; set; } = "created";
+    [Parameter] public EventCallback<string> OnTabChanged { get; set; }
+    [Parameter] public int CreatedCount { get; set; }
+    [Parameter] public int RegisteredCount { get; set; }
+
+    private async Task SetCreatedTab()
+    {
+        await OnTabChanged.InvokeAsync("created");
+    }
+
+    private async Task SetRegisteredTab()
+    {
+        await OnTabChanged.InvokeAsync("registered");
+    }
+}

@@ -9,173 +9,104 @@
 
 <div class="events-page">
     <div class="container">
-        <!-- Заголовок -->
         <div class="page-header">
             <h1 class="page-title">📋 Все мероприятия</h1>
             <p class="page-description">Найдите событие по душе</p>
         </div>
 
-        <!-- Фильтры и поиск -->
-        <div class="filters-section">
-            <div class="search-box">
-                <span class="search-icon">🔍</span>
-                <input type="text"
-                       class="search-input"
-                       placeholder="Поиск мероприятий..."
-                       @bind="searchTerm"
-                       @oninput="ApplyFilters" />
-                @if (!string.IsNullOrEmpty(searchTerm))
-                {
-                    <button class="clear-search" @onclick="ClearSearch">✕</button>
-                }
-            </div>
-
-            <div class="filters-row">
-                <div class="filter-group">
-                    <label class="filter-label">Категория:</label>
-                    <select class="filter-select" @onchange="OnCategoryChange">
-                        <option value="">Все категории</option>
-                        @foreach (var category in categories)
-                        {
-                            <option value="@category.Id">@category.Name</option>
-                        }
-                    </select>
-                </div>
-
-                <div class="filter-group">
-                    <label class="filter-label">Дата:</label>
-                    <select class="filter-select" @onchange="OnDateFilterChange">
-                        <option value="all">Все даты</option>
-                        <option value="today">Сегодня</option>
-                        <option value="tomorrow">Завтра</option>
-                        <option value="week">На этой неделе</option>
-                        <option value="month">В этом месяце</option>
-                        <option value="future">Будущие</option>
-                    </select>
-                </div>
-
-                <div class="filter-group">
-                    <label class="filter-label">Сортировка:</label>
-                    <select class="filter-select" @onchange="OnSortChange">
-                        <option value="dateAsc">По дате (сначала новые)</option>
-                        <option value="dateDesc">По дате (сначала старые)</option>
-                        <option value="priceAsc">По цене (возрастание)</option>
-                        <option value="priceDesc">По цене (убывание)</option>
-                        <option value="popular">По популярности</option>
-                    </select>
-                </div>
-
-                <button class="reset-filters-btn" @onclick="ResetFilters">
-                    🔄 Сбросить
-                </button>
-            </div>
-
-            <!-- Активные фильтры -->
-            <div class="active-filters">
-                @if (!string.IsNullOrEmpty(searchTerm))
-                {
-                    <span class="filter-tag">
-                        Поиск: "@searchTerm"
-                        <button class="remove-tag" @onclick="ClearSearch">✕</button>
-                    </span>
-                }
-                @if (selectedCategoryId > 0)
-                {
-                    <span class="filter-tag">
-                        Категория: @GetCategoryName(selectedCategoryId)
-                        <button class="remove-tag" @onclick="() => ClearCategory()">✕</button>
-                    </span>
-                }
-                @if (selectedDateFilter != "all")
-                {
-                    <span class="filter-tag">
-                        Дата: @GetDateFilterName(selectedDateFilter)
-                        <button class="remove-tag" @onclick="() => ClearDateFilter()">✕</button>
-                    </span>
-                }
-            </div>
-        </div>
-
-        <!-- Результаты -->
-        <div class="results-info">
-            <span class="results-count">Найдено: @filteredEvents.Count() мероприятий</span>
-            @if (isLoading)
-            {
-                <span class="loading-indicator">Загрузка...</span>
-            }
-        </div>
-
-        <!-- Сетка мероприятий -->
         @if (isLoading)
         {
-            <div class="loading-grid">
-                @for (int i = 0; i < 6; i++)
-                {
-                    <div class="skeleton-card"></div>
-                }
-            </div>
-        }
-        else if (!filteredEvents.Any())
-        {
-            <div class="no-events">
-                <div class="no-events-icon">📭</div>
-                <h3>Мероприятия не найдены</h3>
-                <p>Попробуйте изменить параметры поиска</p>
-                <button class="btn btn-primary" @onclick="ResetFilters">
-                    Сбросить фильтры
-                </button>
+            <div class="loading-spinner">
+                <div class="spinner"></div>
+                <p>Загрузка мероприятий...</p>
             </div>
         }
         else
         {
-            <div class="events-grid">
-                @foreach (var ev in filteredEvents)
-                {
-                    <div class="event-card animate-on-scroll" @onclick="() => NavigateToEvent(ev.Id)">
-                        <div class="event-card-image" style="background: @GetEventColor(ev)">
-                            @if (ev.StartDate.Date == DateTime.Today)
+            <div class="filters-section">
+                <!-- Фильтры и поиск -->
+                <div class="search-box">
+                    <span class="search-icon">🔍</span>
+                    <input type="text"
+                           class="search-input"
+                           placeholder="Поиск мероприятий..."
+                           @bind="searchTerm"
+                           @oninput="ApplyFilters" />
+                </div>
+
+                <div class="filters-row">
+                    <div class="filter-group">
+                        <label class="filter-label">Категория:</label>
+                        <select class="filter-select" @onchange="OnCategoryChange">
+                            <option value="">Все категории</option>
+                            @foreach (var category in categories)
                             {
-                                <span class="event-badge today">Сегодня</span>
+                                <option value="@category.Id">@category.Name</option>
                             }
-                            else if (ev.StartDate.Date == DateTime.Today.AddDays(1))
-                            {
-                                <span class="event-badge tomorrow">Завтра</span>
-                            }
-                            else if (ev.StartDate < DateTime.Now)
-                            {
-                                <span class="event-badge past">Прошло</span>
-                            }
-                            <span class="event-date-badge">
-                                @ev.StartDate.ToString("d MMM")
-                            </span>
-                        </div>
-                        <div class="event-card-content">
-                            <h3 class="event-card-title">@ev.Title</h3>
-                            <div class="event-card-meta">
-                                <span class="event-meta-item">
-                                    <span class="meta-icon">📍</span> @ev.Location
-                                </span>
-                                <span class="event-meta-item">
-                                    <span class="meta-icon">👥</span> @(ev.Participants?.Count ?? 0)/@ev.MaxParticipants
-                                </span>
-                                @if (ev.Category != null)
-                                {
-                                    <span class="event-category-tag">@ev.Category.Name</span>
-                                }
-                            </div>
-                            <p class="event-card-description">
-                                @(ev.Description.Length > 100 ? ev.Description.Substring(0, 100) + "..." : ev.Description)
-                            </p>
-                            <div class="event-card-footer">
-                                <span class="event-price">
-                                    @(ev.Price > 0 ? $"{ev.Price:N0} ₽" : "Бесплатно")
-                                </span>
-                                <span class="event-details-link">Подробнее →</span>
-                            </div>
-                        </div>
+                        </select>
                     </div>
-                }
+
+                    <div class="filter-group">
+                        <label class="filter-label">Сортировка:</label>
+                        <select class="filter-select" @onchange="OnSortChange">
+                            <option value="dateAsc">По дате (сначала новые)</option>
+                            <option value="dateDesc">По дате (сначала старые)</option>
+                            <option value="priceAsc">По цене (возрастание)</option>
+                            <option value="priceDesc">По цене (убывание)</option>
+                        </select>
+                    </div>
+
+                    <button class="reset-filters-btn" @onclick="ResetFilters">
+                        🔄 Сбросить
+                    </button>
+                </div>
             </div>
+
+            <div class="results-info">
+                <span class="results-count">Найдено: @filteredEvents.Count() мероприятий</span>
+            </div>
+
+            @if (!filteredEvents.Any())
+            {
+                <div class="no-events">
+                    <div class="no-events-icon">📭</div>
+                    <h3>Мероприятия не найдены</h3>
+                    <p>Попробуйте изменить параметры поиска</p>
+                    <button class="btn-primary" @onclick="ResetFilters">
+                        Сбросить фильтры
+                    </button>
+                </div>
+            }
+            else
+            {
+                <div class="events-grid">
+                    @foreach (var ev in filteredEvents)
+                    {
+                        <div class="event-card" @onclick="() => NavigateToEvent(ev.Id)">
+                            <div class="event-card-image">
+                                <span class="event-date-badge">
+                                    @ev.StartDate.ToString("d MMM")
+                                </span>
+                            </div>
+                            <div class="event-card-content">
+                                <h3 class="event-card-title">@ev.Title</h3>
+                                <div class="event-card-meta">
+                                    <span>📍 @ev.Location</span>
+                                </div>
+                                <p class="event-card-description">
+                                    @(ev.Description.Length > 100 ? ev.Description.Substring(0, 100) + "..." : ev.Description)
+                                </p>
+                                <div class="event-card-footer">
+                                    <span class="event-price">
+                                        @(ev.Price > 0 ? $"{ev.Price:N0} ₽" : "Бесплатно")
+                                    </span>
+                                    <span class="event-details-link">Подробнее →</span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
         }
     </div>
 </div>
@@ -187,7 +118,6 @@
 
     private string searchTerm = string.Empty;
     private int selectedCategoryId;
-    private string selectedDateFilter = "all";
     private string selectedSort = "dateAsc";
     private bool isLoading = true;
 
@@ -201,9 +131,17 @@
         isLoading = true;
         try
         {
+            // 👇 ВАЖНО: загружаем ПОСЛЕДОВАТЕЛЬНО, а не параллельно
             allEvents = await EventService.GetAllEventsAsync();
+
+            // 👇 Ждем завершения первой загрузки, потом загружаем категории
             categories = await CategoryService.GetAllCategoriesAsync();
+
             ApplyFilters();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки: {ex.Message}");
         }
         finally
         {
@@ -231,29 +169,6 @@
             query = query.Where(e => e.CategoryId == selectedCategoryId);
         }
 
-        // Фильтр по дате
-        var now = DateTime.Now;
-        switch (selectedDateFilter)
-        {
-            case "today":
-                query = query.Where(e => e.StartDate.Date == now.Date);
-                break;
-            case "tomorrow":
-                query = query.Where(e => e.StartDate.Date == now.Date.AddDays(1));
-                break;
-            case "week":
-                var endOfWeek = now.Date.AddDays(7);
-                query = query.Where(e => e.StartDate.Date >= now.Date && e.StartDate.Date <= endOfWeek);
-                break;
-            case "month":
-                var endOfMonth = now.Date.AddMonths(1);
-                query = query.Where(e => e.StartDate.Date >= now.Date && e.StartDate.Date <= endOfMonth);
-                break;
-            case "future":
-                query = query.Where(e => e.StartDate > now);
-                break;
-        }
-
         // Сортировка
         query = selectedSort switch
         {
@@ -261,7 +176,6 @@
             "dateDesc" => query.OrderByDescending(e => e.StartDate),
             "priceAsc" => query.OrderBy(e => e.Price),
             "priceDesc" => query.OrderByDescending(e => e.Price),
-            "popular" => query.OrderByDescending(e => e.Participants.Count),
             _ => query.OrderBy(e => e.StartDate)
         };
 
@@ -271,12 +185,6 @@
     private void OnCategoryChange(ChangeEventArgs e)
     {
         selectedCategoryId = int.TryParse(e.Value?.ToString(), out var id) ? id : 0;
-        ApplyFilters();
-    }
-
-    private void OnDateFilterChange(ChangeEventArgs e)
-    {
-        selectedDateFilter = e.Value?.ToString() ?? "all";
         ApplyFilters();
     }
 
@@ -290,57 +198,8 @@
     {
         searchTerm = string.Empty;
         selectedCategoryId = 0;
-        selectedDateFilter = "all";
         selectedSort = "dateAsc";
         ApplyFilters();
-    }
-
-    private void ClearSearch()
-    {
-        searchTerm = string.Empty;
-        ApplyFilters();
-    }
-
-    private void ClearCategory()
-    {
-        selectedCategoryId = 0;
-        ApplyFilters();
-    }
-
-    private void ClearDateFilter()
-    {
-        selectedDateFilter = "all";
-        ApplyFilters();
-    }
-
-    private string GetCategoryName(int categoryId)
-    {
-        return categories.FirstOrDefault(c => c.Id == categoryId)?.Name ?? "Неизвестно";
-    }
-
-    private string GetDateFilterName(string filter)
-    {
-        return filter switch
-        {
-            "today" => "Сегодня",
-            "tomorrow" => "Завтра",
-            "week" => "На этой неделе",
-            "month" => "В этом месяце",
-            "future" => "Будущие",
-            _ => "Все даты"
-        };
-    }
-
-    private string GetEventColor(Event ev)
-    {
-        // Генерируем цвет на основе ID для разнообразия
-        var colors = new[] {
-            "linear-gradient(145deg, #b8d1ff, #8fb6ff)",
-            "linear-gradient(145deg, #d4e4ff, #b8d1ff)",
-            "linear-gradient(145deg, #8fb6ff, #5f8fd9)",
-            "linear-gradient(145deg, #c1d9ff, #9fc1ff)"
-        };
-        return colors[ev.Id % colors.Length];
     }
 
     private void NavigateToEvent(int id)

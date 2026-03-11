@@ -1,0 +1,261 @@
+﻿@page "/profile"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using EventHub.Data
+@using EventHub.Services.Interfaces
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@attribute [Authorize]
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IEventService EventService
+@inject IParticipantService ParticipantService
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject SignInManager<ApplicationUser> SignInManager
+
+<PageTitle>Профиль - EventHub</PageTitle>
+
+<div class="profile-container">
+    @if (isLoading)
+    {
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>Загрузка профиля...</p>
+        </div>
+    }
+    else if (user == null)
+    {
+        <div class="error-message">
+            <h2>⚠️ Не удалось загрузить данные пользователя</h2>
+            <p>Пожалуйста, попробуйте обновить страницу или выйти и войти снова</p>
+            <div class="error-actions">
+                <button class="btn-primary" @onclick="ReloadPage">🔄 Обновить страницу</button>
+                <button class="btn-secondary" @onclick="ForceLogout">🚪 Выйти из аккаунта</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="profile-header">
+            <div class="profile-avatar">
+                @GetInitials()
+            </div>
+            <div class="profile-info">
+                <h2>@user.UserName</h2>
+                <p class="profile-email">@user.Email</p>
+            </div>
+            <button class="btn-edit-profile" @onclick="() => ShowEditForm = true">
+                ✏️ Редактировать профиль
+            </button>
+        </div>
+
+        <div class="profile-tabs">
+            <button class="tab-button @(CurrentTab == 1 ? "active" : "")"
+                    @onclick="() => CurrentTab = 1">
+                📋 Мои мероприятия (@(createdEvents?.Count ?? 0))
+            </button>
+            <button class="tab-button @(CurrentTab == 2 ? "active" : "")"
+                    @onclick="() => CurrentTab = 2">
+                🎫 Я участвую (@(registeredEvents?.Count ?? 0))
+            </button>
+        </div>
+
+        <div class="tab-content">
+            @if (CurrentTab == 1)
+            {
+                @if (createdEvents != null && createdEvents.Any())
+                {
+                    <div class="events-grid">
+                        @foreach (var ev in createdEvents)
+                        {
+                            <div class="event-card">
+                                <h3>@ev.Title</h3>
+                                <p>📅 @ev.StartDate.ToString("dd.MM.yyyy")</p>
+                                <p>📍 @ev.Location</p>
+                                <div class="event-actions">
+                                    <button class="btn-view" @onclick="() => GoToEvent(ev.Id)">Просмотр</button>
+                                    <button class="btn-edit" @onclick="() => EditEvent(ev.Id)">✏️</button>
+                                    <button class="btn-delete" @onclick="() => DeleteEvent(ev.Id)">🗑️</button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p>Нет созданных мероприятий</p>
+                    <a href="/create">Создать</a>
+                }
+            }
+            else
+            {
+                @if (registeredEvents != null && registeredEvents.Any())
+                {
+                    <div class="events-grid">
+                        @foreach (var ev in registeredEvents)
+                        {
+                            <div class="event-card">
+                                <h3>@ev.Title</h3>
+                                <p>📅 @ev.StartDate.ToString("dd.MM.yyyy")</p>
+                                <p>📍 @ev.Location</p>
+                                <button class="btn-view" @onclick="() => GoToEvent(ev.Id)">Просмотр</button>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p>Нет участия</p>
+                }
+            }
+        </div>
+    }
+</div>
+
+@if (ShowEditForm)
+{
+    <div class="modal-overlay">
+        <div class="modal-content">
+            <h2>Редактировать профиль</h2>
+
+            <div class="form-group">
+                <label>Имя:</label>
+                <input type="text" class="input-field" @bind="editFirstName" />
+            </div>
+
+            <div class="form-group">
+                <label>Фамилия:</label>
+                <input type="text" class="input-field" @bind="editLastName" />
+            </div>
+
+            <div class="form-group">
+                <label>Дата рождения:</label>
+                <input type="date" class="input-field" @bind="editDateOfBirth" />
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-secondary" @onclick="() => ShowEditForm = false">Отмена</button>
+                <button class="btn-primary" @onclick="SaveProfile">Сохранить</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private ApplicationUser? user;
+    private List<Event>? createdEvents;
+    private List<Event>? registeredEvents;
+    private int CurrentTab = 1;
+    private bool ShowEditForm = false;
+    private bool isLoading = true;
+
+    private string? editFirstName;
+    private string? editLastName;
+    private DateTime? editDateOfBirth;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        isLoading = true;
+
+        try
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var authUser = authState.User;
+
+            if (authUser.Identity?.IsAuthenticated == true)
+            {
+                // Получаем userId из claims
+                var userId = authUser.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+                if (!string.IsNullOrEmpty(userId))
+                {
+                    user = await UserManager.FindByIdAsync(userId);
+                }
+
+                // Если не получилось через FindById, пробуем GetUserAsync
+                if (user == null)
+                {
+                    user = await UserManager.GetUserAsync(authUser);
+                }
+
+                if (user != null)
+                {
+                    // Загружаем данные
+                    createdEvents = await EventService.GetEventsByOrganizerAsync(user.Id);
+                    var participations = await ParticipantService.GetParticipationsByUserAsync(user.Id);
+                    registeredEvents = participations.Select(p => p.Event).ToList();
+
+                    editFirstName = user.FirstName;
+                    editLastName = user.LastName;
+                    editDateOfBirth = user.DateOfBirth;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки профиля: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string GetInitials()
+    {
+        if (user != null && !string.IsNullOrEmpty(user.FirstName) && !string.IsNullOrEmpty(user.LastName))
+        {
+            return $"{user.FirstName[0]}{user.LastName[0]}";
+        }
+        return "👤";
+    }
+
+    private async Task SaveProfile()
+    {
+        if (user != null)
+        {
+            user.FirstName = editFirstName;
+            user.LastName = editLastName;
+            user.DateOfBirth = editDateOfBirth;
+
+            await UserManager.UpdateAsync(user);
+            ShowEditForm = false;
+            await LoadData();
+        }
+    }
+
+    private void EditEvent(int id)
+    {
+        NavigationManager.NavigateTo($"/edit/{id}");
+    }
+
+    private void GoToEvent(int id)
+    {
+        NavigationManager.NavigateTo($"/event/{id}");
+    }
+
+    private async Task DeleteEvent(int id)
+    {
+        if (await EventService.DeleteEventAsync(id))
+        {
+            await LoadData();
+        }
+    }
+
+    private void ReloadPage()
+    {
+        NavigationManager.NavigateTo("/profile", true);
+    }
+
+    private async Task ForceLogout()
+    {
+        await SignInManager.SignOutAsync();
+        NavigationManager.NavigateTo("/", true);
+    }
+}

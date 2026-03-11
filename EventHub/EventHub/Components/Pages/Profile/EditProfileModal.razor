@@ -1,0 +1,75 @@
+﻿@namespace EventHub.Components.Pages.Profile
+@using EventHub.Data
+@using EventHub.Data.Models
+@if (IsVisible)
+{
+    <div class="modal">
+        <div class="modal-content">
+            <h2>Редактировать профиль</h2>
+
+            <EditForm Model="editModel" OnValidSubmit="SaveProfile">
+                <DataAnnotationsValidator />
+
+                <div class="form-group">
+                    <label>Имя</label>
+                    <InputText @bind-Value="editModel.FirstName" class="input-field" />
+                </div>
+
+                <div class="form-group">
+                    <label>Фамилия</label>
+                    <InputText @bind-Value="editModel.LastName" class="input-field" />
+                </div>
+
+                <div class="form-group">
+                    <label>Дата рождения</label>
+                    <InputDate @bind-Value="editModel.DateOfBirth" class="input-field" />
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" @onclick="OnClose">Отмена</button>
+                    <button type="submit" class="btn-primary">Сохранить</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public ApplicationUser? User { get; set; }
+    [Parameter] public EventCallback<ApplicationUser> OnSave { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private EditModel editModel = new();
+
+    protected override void OnParametersSet()
+    {
+        if (User != null)
+        {
+            editModel = new EditModel
+            {
+                FirstName = User.FirstName,
+                LastName = User.LastName,
+                DateOfBirth = User.DateOfBirth
+            };
+        }
+    }
+
+    private async Task SaveProfile()
+    {
+        if (User != null)
+        {
+            User.FirstName = editModel.FirstName;
+            User.LastName = editModel.LastName;
+            User.DateOfBirth = editModel.DateOfBirth;
+            await OnSave.InvokeAsync(User);
+        }
+    }
+
+    private class EditModel
+    {
+        public string? FirstName { get; set; }
+        public string? LastName { get; set; }
+        public DateTime? DateOfBirth { get; set; }
+    }
+}
