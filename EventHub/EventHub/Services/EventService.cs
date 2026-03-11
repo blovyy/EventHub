@@ -14,7 +14,6 @@ public class EventService : IEventService
         _contextFactory = contextFactory;
     }
 
-    // 1. Получить все мероприятия
     public async Task<List<Event>> GetAllEventsAsync()
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -23,7 +22,6 @@ public class EventService : IEventService
             .ToListAsync();
     }
 
-    // 2. Получить мероприятие по ID
     public async Task<Event?> GetEventByIdAsync(int id)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -35,7 +33,6 @@ public class EventService : IEventService
             .FirstOrDefaultAsync(e => e.Id == id);
     }
 
-    // 3. Получить мероприятия организатора
     public async Task<List<Event>> GetEventsByOrganizerAsync(string organizerId)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -45,7 +42,6 @@ public class EventService : IEventService
             .ToListAsync();
     }
 
-    // 4. Создать мероприятие
     public async Task<Event> CreateEventAsync(Event eventItem)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -55,7 +51,6 @@ public class EventService : IEventService
         return eventItem;
     }
 
-    // 5. Обновить мероприятие
     public async Task<Event?> UpdateEventAsync(int id, Event eventItem)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -78,7 +73,6 @@ public class EventService : IEventService
         return existingEvent;
     }
 
-    // 6. Удалить мероприятие
     public async Task<bool> DeleteEventAsync(int id)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -91,14 +85,12 @@ public class EventService : IEventService
         return true;
     }
 
-    // 7. Проверить существование мероприятия
     public async Task<bool> EventExistsAsync(int id)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         return await context.Events.AnyAsync(e => e.Id == id);
     }
 
-    // 8. Получить предстоящие мероприятия
     public async Task<List<Event>> GetUpcomingEventsAsync(int count = 10)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

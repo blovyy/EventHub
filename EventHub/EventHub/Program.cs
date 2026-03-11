@@ -32,9 +32,14 @@ builder.Services.AddAuthentication(options =>
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
-// 👇 ТОЛЬКО ФАБРИКА - БЕЗ ОБЫЧНОГО DbContext!
+// 👇 РЕГИСТРИРУЕМ ТОЛЬКО ФАБРИКУ (Scoped)
 builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseSqlServer(connectionString),
+    ServiceLifetime.Scoped);
+
+// 👇 ДЛЯ IDENTITY создаем Scoped контекст через фабрику
+builder.Services.AddScoped<ApplicationDbContext>(sp =>
+    sp.GetRequiredService<IDbContextFactory<ApplicationDbContext>>().CreateDbContext());
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
@@ -52,7 +57,10 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     .AddSignInManager()
     .AddDefaultTokenProviders();
 
-// Сервисы для работы с данными - теперь используют фабрику
+// 👇 НОВЫЙ СЕРВИС ДЛЯ ПОЛЬЗОВАТЕЛЕЙ
+builder.Services.AddScoped<UserService>();
+
+// Сервисы для работы с данными
 builder.Services.AddScoped<IEventService, EventService>();
 builder.Services.AddScoped<IParticipantService, ParticipantService>();
 builder.Services.AddScoped<ITicketService, TicketService>();
