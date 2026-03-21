@@ -44,6 +44,14 @@
                 }
             </div>
 
+            @if (isAuthenticated && isAdmin)
+            {
+                <NavLink class="nav-link" href="/admin">
+                    <span class="nav-icon">👑</span>
+                    <span class="nav-text">Админ</span>
+                </NavLink>
+            }
+
             <div class="nav-actions">
                 @if (isAuthenticated)
                 {
@@ -63,7 +71,7 @@
 @code {
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
-
+    private bool isAdmin = false;
     private bool collapseNavMenu = true;
     private bool isAuthenticated = false;
     private string userName = "";
@@ -79,6 +87,7 @@
         {
             var state = await AuthenticationState;
             isAuthenticated = state.User.Identity?.IsAuthenticated ?? false;
+            isAdmin = state.User.IsInRole("Admin");
 
             if (isAuthenticated)
             {
@@ -87,6 +96,7 @@
             }
         }
     }
+
 
     private async Task Logout()
     {
@@ -98,4 +108,7 @@
     {
         collapseNavMenu = !collapseNavMenu;
     }
+
+
+
 }

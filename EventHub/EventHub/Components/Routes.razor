@@ -7,4 +7,12 @@
         </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
+    <NotFound>
+        <CascadingAuthenticationState>
+            <LayoutView Layout="typeof(Layout.MainLayout)">
+                <h1>404 - Страница не найдена</h1>
+                <a href="/">На главную</a>
+            </LayoutView>
+        </CascadingAuthenticationState>
+    </NotFound>
 </Router>

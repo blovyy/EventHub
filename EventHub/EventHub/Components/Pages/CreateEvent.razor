@@ -1,207 +1,173 @@
 ﻿@page "/create"
-@using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Identity
 @using EventHub.Data
 @using EventHub.Data.Models
-@using EventHub.Services.Interfaces
-@using EventHub.Services
-@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
 @using System.Security.Claims
 @attribute [Authorize]
 
-@inject UserManager<ApplicationUser> UserManager
-@inject UserService UserService
-@inject IEventService EventService
+@inject ApplicationDbContext Ef
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject ILogger<CreateEvent> Logger
-<PageTitle>Создать мероприятие - EventHub</PageTitle>
 
-<div class="create-container">
-    @if (_isLoading)
-    {
-        <div class="loading-spinner">
-            <div class="spinner"></div>
-            <p>Загрузка...</p>
-        </div>
-    }
-    else if (_user == null)
-    {
-        <div class="error-message">
-            <h2>⚠️ Не удалось загрузить данные пользователя</h2>
-            <p>Пожалуйста, попробуйте обновить страницу</p>
-            <button class="btn-primary" @onclick="RefreshPage">🔄 Обновить</button>
-        </div>
-    }
-    else if (!_isProfileComplete)
-    {
-        <div class="profile-incomplete">
-            <div class="warning-icon">⚠️</div>
-            <h2>Профиль не заполнен</h2>
-            <p>Чтобы создавать мероприятия, нужно заполнить профиль</p>
-            <a href="/profile" class="btn-primary">Заполнить профиль</a>
-        </div>
-    }
-    else
-    {
-        <div class="create-card">
-            <h1 class="page-title">✨ Создать мероприятие</h1>
+<div class="create-event-container">
+    <h3>✨ Создать мероприятие</h3>
 
-            <EditForm Model="_newEvent" OnValidSubmit="HandleCreateEvent">
-                <DataAnnotationsValidator />
+    <div class="form-card">
+        @if (!string.IsNullOrEmpty(successMessage))
+        {
+            <div class="success-message">
+                ✅ @successMessage
+            </div>
+        }
 
+        @if (!string.IsNullOrEmpty(infoMessage))
+        {
+            <div class="info-message">
+                ℹ️ @infoMessage
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="error-message">
+                ⚠️ @errorMessage
+            </div>
+        }
+
+        @if (!isEventCreated)
+        {
+            <EditForm Model="newEvent" OnValidSubmit="CreateNewEvent" FormName="create-event">
                 <div class="form-group">
-                    <label>Название мероприятия</label>
-                    <InputText @bind-Value="_newEvent.Title" class="input-field" placeholder="Введите название" />
+                    <label class="form-label">Название мероприятия</label>
+                    <InputText @bind-Value="newEvent.Title"
+                               class="form-control"
+                               placeholder="Введите название мероприятия" />
                 </div>
 
                 <div class="form-group">
-                    <label>Описание</label>
-                    <InputTextArea @bind-Value="_newEvent.Description" class="input-field" rows="5" placeholder="Опишите мероприятие" />
+                    <label class="form-label">Описание</label>
+                    <InputTextArea @bind-Value="newEvent.Description"
+                                   class="form-control"
+                                   placeholder="Опишите мероприятие"
+                                   rows="4" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Дата начала</label>
+                    <InputDate @bind-Value="newEvent.StartDate"
+                               class="form-control" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Место проведения</label>
+                    <InputText @bind-Value="newEvent.Location"
+                               class="form-control"
+                               placeholder="Адрес или ссылка на онлайн-трансляцию" />
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label>Дата начала</label>
-                        <InputDate @bind-Value="_newEvent.StartDate" class="input-field" />
+                        <label class="form-label">Макс. участников</label>
+                        <InputNumber @bind-Value="newEvent.MaxParticipants"
+                                     class="form-control"
+                                     min="1" />
                     </div>
 
                     <div class="form-group">
-                        <label>Дата окончания</label>
-                        <InputDate @bind-Value="_newEvent.EndDate" class="input-field" />
+                        <label class="form-label">Цена билета (₽)</label>
+                        <InputNumber @bind-Value="newEvent.Price"
+                                     class="form-control"
+                                     min="0"
+                                     step="100" />
                     </div>
                 </div>
 
-                <div class="form-group">
-                    <label>Место проведения</label>
-                    <InputText @bind-Value="_newEvent.Location" class="input-field" placeholder="Адрес или онлайн" />
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Макс. участников</label>
-                        <InputNumber @bind-Value="_newEvent.MaxParticipants" class="input-field" min="1" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Цена билета (₽)</label>
-                        <InputNumber @bind-Value="_newEvent.Price" class="input-field" min="0" step="100" />
-                    </div>
-                </div>
-
-                <div class="form-actions">
-                    <button type="button" class="btn-secondary" @onclick="Cancel">Отмена</button>
-                    <button type="submit" class="btn-primary" disabled="@_isSubmitting">
-                        @if (_isSubmitting)
-                        {
-                            <span>Создание...</span>
-                        }
-                        else
-                        {
-                            <span>Создать мероприятие</span>
-                        }
-                    </button>
-                </div>
+                <button type="submit" class="btn-create" disabled="@isSubmitting">
+                    @if (isSubmitting)
+                    {
+                        <span>⏳ Создание...</span>
+                    }
+                    else
+                    {
+                        <span>➕ Создать мероприятие</span>
+                    }
+                </button>
             </EditForm>
-        </div>
-    }
+        }
+        else
+        {
+            <div class="text-center">
+                <a href="/events" class="btn-create">
+                    📋 Перейти к списку мероприятий
+                </a>
+            </div>
+        }
+
+        <a href="/events" class="back-link">
+            Вернуться к списку мероприятий
+        </a>
+    </div>
 </div>
 
 @code {
-    private ApplicationUser? _user;
-    private Event _newEvent = new Event
+    private Event newEvent { get; set; } = new Event
     {
         StartDate = DateTime.Now.AddDays(7),
-        EndDate = DateTime.Now.AddDays(7).AddHours(2),
         MaxParticipants = 50,
+        Price = 0,
         Status = EventStatus.Published
     };
-    private bool _isLoading = true;
-    private bool _isSubmitting = false;
 
-    private bool _isProfileComplete => !string.IsNullOrEmpty(_user?.FirstName) &&
-                                       !string.IsNullOrEmpty(_user?.LastName) &&
-                                       _user?.DateOfBirth != null;
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+    private string infoMessage = string.Empty;
+    private bool isSubmitting = false;
+    private bool isEventCreated = false;
 
-    protected override async Task OnInitializedAsync()
+    private async Task CreateNewEvent()
     {
-        await LoadUserData();
-    }
-
-    private async Task LoadUserData()
-    {
-        _isLoading = true;
-        Logger.LogInformation("LoadUserData started");
-
         try
         {
+            isSubmitting = true;
+            errorMessage = string.Empty;
+            successMessage = string.Empty;
+            infoMessage = string.Empty;
+
+            // Получаем ID текущего пользователя из claims
             var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-            var authUser = authState.User;
+            var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-            Logger.LogInformation($"Auth state: {authUser.Identity?.IsAuthenticated}");
-
-            if (authUser.Identity?.IsAuthenticated == true)
+            if (string.IsNullOrEmpty(userId))
             {
-                // 👇 ПОЛУЧАЕМ ID ПОЛЬЗОВАТЕЛЯ ИЗ CLAIMS
-                var userId = authUser.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                Logger.LogInformation($"User ID from claims: {userId}");
+                errorMessage = "Не удалось определить пользователя";
+                return;
+            }
 
-                // 👇 ЗАГРУЖАЕМ ПОЛЬЗОВАТЕЛЯ ЧЕРЕЗ НОВЫЙ UserService (ОДИН ЗАПРОС)
-                if (!string.IsNullOrEmpty(userId))
-                {
-                    _user = await UserService.GetUserByIdAsync(userId);
-                    Logger.LogInformation($"User loaded: {_user?.UserName}");
-                }
-            }
-            else
-            {
-                Logger.LogWarning("User not authenticated");
-            }
+            // Устанавливаем организатора
+            newEvent.OrganizerId = userId;
+            newEvent.CreatedAt = DateTime.UtcNow;
+            newEvent.EndDate = newEvent.StartDate.AddHours(2);
+            newEvent.Status = EventStatus.Published;
+
+            // Сохраняем в базу данных
+            Ef.Events.Add(newEvent);
+            await Ef.SaveChangesAsync();
+
+            // Показываем сообщения об успехе
+            successMessage = $"Мероприятие \"{newEvent.Title}\" успешно создано!";
+            infoMessage = "В ближайшее время будет добавлена система модерации, и все новые мероприятия будут проходить проверку перед публикацией.";
+
+            // Отмечаем, что мероприятие создано
+            isEventCreated = true;
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Error loading user data");
+            errorMessage = $"Ошибка при создании мероприятия: {ex.Message}";
+            Console.WriteLine($"Ошибка: {ex}");
         }
         finally
         {
-            _isLoading = false;
-            await InvokeAsync(StateHasChanged);
-            Logger.LogInformation("LoadUserData completed");
+            isSubmitting = false;
         }
-    }
-
-    private async Task HandleCreateEvent()
-    {
-        if (_isSubmitting || _user == null) return;
-
-        _isSubmitting = true;
-        Logger.LogInformation("HandleCreateEvent started");
-
-        try
-        {
-            _newEvent.OrganizerId = _user.Id;
-            await EventService.CreateEventAsync(_newEvent);
-            Logger.LogInformation("Event created successfully");
-
-            NavigationManager.NavigateTo("/profile", true);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Error creating event");
-        }
-        finally
-        {
-            _isSubmitting = false;
-        }
-    }
-
-    private void Cancel()
-    {
-        NavigationManager.NavigateTo("/events");
-    }
-
-    private void RefreshPage()
-    {
-        NavigationManager.NavigateTo("/create", true);
     }
 }

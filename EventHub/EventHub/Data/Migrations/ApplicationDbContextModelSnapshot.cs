@@ -160,6 +160,15 @@ namespace EventHub.Migrations
                     b.Property<int>("MaxParticipants")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ModeratedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModeratedById")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("ModerationStatus")
+                        .HasColumnType("int");
+
                     b.Property<string>("OrganizerId")
                         .HasColumnType("nvarchar(450)");
 
@@ -183,6 +192,8 @@ namespace EventHub.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("ModeratedById");
 
                     b.HasIndex("OrganizerId");
 
@@ -441,12 +452,18 @@ namespace EventHub.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("EventHub.Data.ApplicationUser", "ModeratedBy")
+                        .WithMany()
+                        .HasForeignKey("ModeratedById");
+
                     b.HasOne("EventHub.Data.ApplicationUser", "Organizer")
                         .WithMany("CreatedEvents")
                         .HasForeignKey("OrganizerId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Category");
+
+                    b.Navigation("ModeratedBy");
 
                     b.Navigation("Organizer");
                 });

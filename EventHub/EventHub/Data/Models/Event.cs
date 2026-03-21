@@ -29,22 +29,28 @@ public class Event
 
     public decimal Price { get; set; }
 
+    // 👇 ДОБАВЛЯЕМ СТАТУС МОДЕРАЦИИ
+    public EventModerationStatus ModerationStatus { get; set; } = EventModerationStatus.Pending;
+
+    public DateTime? ModeratedAt { get; set; }
+
+    public string? ModeratedById { get; set; }
+
+    [ForeignKey("ModeratedById")]
+    public virtual ApplicationUser? ModeratedBy { get; set; }
+
     public EventStatus Status { get; set; } = EventStatus.Draft;
 
-    // 👇 ДОБАВЛЯЕМ CategoryId (внешний ключ)
     public int? CategoryId { get; set; }
 
-    // 👇 ДОБАВЛЯЕМ Category (навигационное свойство)
     [ForeignKey("CategoryId")]
     public virtual Category? Category { get; set; }
 
-    // Внешний ключ на организатора
     public string? OrganizerId { get; set; }
 
     [ForeignKey("OrganizerId")]
     public virtual ApplicationUser? Organizer { get; set; }
 
-    // Навигационные свойства
     public virtual ICollection<Participant> Participants { get; set; } = new List<Participant>();
 
     public virtual ICollection<Ticket> Tickets { get; set; } = new List<Ticket>();
@@ -52,6 +58,14 @@ public class Event
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime? UpdatedAt { get; set; }
+}
+
+// 👇 НОВЫЙ ENUM ДЛЯ СТАТУСА МОДЕРАЦИИ
+public enum EventModerationStatus
+{
+    Pending,     // Ожидает модерации
+    Approved,    // Одобрено
+    Rejected     // Отклонено
 }
 
 public enum EventStatus

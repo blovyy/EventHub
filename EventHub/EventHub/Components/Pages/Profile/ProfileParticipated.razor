@@ -1,0 +1,106 @@
+﻿@page "/profile/participated"
+@using EventHub.Data
+@using EventHub.Data.Models
+@using EventHub.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using System.Security.Claims
+@attribute [Authorize]
+
+@inject IParticipantService ParticipantService
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<div class="profile-participated-container">
+    <div class="page-header">
+        <button class="back-button" @onclick="GoBack">← Назад к профилю</button>
+        <h1 class="page-title">🎫 Мои посещенные мероприятия</h1>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>Загрузка мероприятий...</p>
+        </div>
+    }
+    else if (participatedEvents == null || !participatedEvents.Any())
+    {
+        <div class="empty-state">
+            <p>🎫 Вы пока не посетили ни одного мероприятия</p>
+            <button class="btn-primary" @onclick="GoToEvents">📋 Найти мероприятия</button>
+        </div>
+    }
+    else
+    {
+        <div class="events-grid">
+            @foreach (var ev in participatedEvents)
+            {
+                <div class="event-card" @onclick="() => GoToEvent(ev.Id)">
+                    <div class="event-header">
+                        <h3 class="event-title">@ev.Title</h3>
+                        <span class="event-date">@ev.StartDate.ToString("dd.MM.yyyy")</span>
+                    </div>
+                    <div class="event-body">
+                        <p class="event-description">@ev.Description</p>
+                        <div class="event-details">
+                            <span class="event-detail">📍 @ev.Location</span>
+                            <span class="event-detail">👥 @(ev.Participants?.Count ?? 0) участников</span>
+                        </div>
+                    </div>
+                    <div class="event-footer">
+                        <span class="feedback-label">💬 Оставить отзыв</span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<Event>? participatedEvents;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        isLoading = true;
+        try
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!string.IsNullOrEmpty(userId))
+            {
+                var participations = await ParticipantService.GetParticipationsByUserAsync(userId);
+                participatedEvents = participations
+                    .Where(p => p.Event != null)
+                    .Select(p => p.Event)
+                    .ToList();
+            }
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("/profile");
+    }
+
+    private void GoToEvents()
+    {
+        NavigationManager.NavigateTo("/events");
+    }
+
+    private void GoToEvent(int id)
+    {
+        NavigationManager.NavigateTo($"/event/{id}");
+    }
+}

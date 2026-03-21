@@ -1,205 +1,244 @@
 ﻿@page "/profile"
-@using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Identity
 @using EventHub.Data
 @using EventHub.Data.Models
 @using EventHub.Services.Interfaces
-@using EventHub.Services
-@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
 @using System.Security.Claims
+@rendermode InteractiveServer
 @attribute [Authorize]
 
+@inject ApplicationDbContext Ef
 @inject UserManager<ApplicationUser> UserManager
-@inject UserService UserService
 @inject IEventService EventService
 @inject IParticipantService ParticipantService
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject ILogger<ProfilePage> Logger
-
-@* ПРИНУДИТЕЛЬНОЕ ПОДКЛЮЧЕНИЕ CSS *@
-<link rel="stylesheet" href="css/ProfilePage.css" />
-
-<PageTitle>Профиль - EventHub</PageTitle>
 
 <div class="profile-container">
-    @if (_isLoading)
+    <!-- Заголовок -->
+    <div class="profile-header">
+        <h1 class="profile-title">👤 Мой профиль</h1>
+    </div>
+
+    @if (isLoading)
     {
         <div class="loading-spinner">
             <div class="spinner"></div>
             <p>Загрузка профиля...</p>
         </div>
     }
-    else if (_user == null)
-    {
-        <div class="error-message">
-            <h2>⚠️ Не удалось загрузить данные пользователя</h2>
-            <p>Пожалуйста, попробуйте обновить страницу</p>
-            <button class="btn-primary" @onclick="RefreshPage">🔄 Обновить</button>
-        </div>
-    }
     else
     {
-        <div class="profile-header">
-            <div class="profile-avatar">
-                @GetInitials()
-            </div>
-            <div class="profile-info">
-                <h2>@_user.UserName</h2>
-                <p class="profile-email">@_user.Email</p>
-            </div>
-        </div>
+        <!-- Информация о пользователе -->
+        <div class="profile-info-card">
+            <h2>Личная информация</h2>
 
-        <!-- 👇 ФОРМА РЕДАКТИРОВАНИЯ ПРОФИЛЯ -->
-        <div class="edit-profile-form">
-            <h3 class="form-title">✏️ Редактировать профиль</h3>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="firstName">Имя</label>
-                    <input type="text"
-                           id="firstName"
-                           class="input-field"
-                           @bind="_editFirstName"
-                           placeholder="Введите имя" />
+            <div class="info-grid">
+                <div class="info-row">
+                    <span class="info-label">Email:</span>
+                    <span class="info-value">@user?.Email</span>
                 </div>
 
-                <div class="form-group">
-                    <label for="lastName">Фамилия</label>
-                    <input type="text"
-                           id="lastName"
-                           class="input-field"
-                           @bind="_editLastName"
-                           placeholder="Введите фамилию" />
+                <div class="info-row">
+                    <span class="info-label">Имя:</span>
+                    <span class="info-value">@user?.FirstName @user?.LastName</span>
                 </div>
-            </div>
 
-            <div class="form-group">
-                <label for="dateOfBirth">Дата рождения</label>
-                <input type="date"
-                       id="dateOfBirth"
-                       class="input-field"
-                       @bind="_editDateOfBirth" />
-            </div>
-
-            <div class="form-actions">
-                <button class="btn-primary" @onclick="SaveProfile">💾 Сохранить изменения</button>
-            </div>
-
-            @if (_isProfileComplete)
-            {
-                <div class="profile-status success">
-                    ✅ Профиль заполнен
-                </div>
-            }
-            else
-            {
-                <div class="profile-status warning">
-                    ⚠️ Заполните профиль, чтобы создавать мероприятия
-                </div>
-            }
-        </div>
-
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="stat-value">@(_createdEvents?.Count ?? 0)</div>
-                <div class="stat-label">Мои мероприятия</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value">@(_registeredEvents?.Count ?? 0)</div>
-                <div class="stat-label">Я участвую</div>
-            </div>
-        </div>
-
-        <div class="profile-tabs">
-            <button class="tab-button @(CurrentTab == 1 ? "active" : "")"
-                    @onclick="() => CurrentTab = 1">
-                Мои мероприятия (@(_createdEvents?.Count ?? 0))
-            </button>
-            <button class="tab-button @(CurrentTab == 2 ? "active" : "")"
-                    @onclick="() => CurrentTab = 2">
-                Я участвую (@(_registeredEvents?.Count ?? 0))
-            </button>
-        </div>
-
-        <div class="tab-content">
-            @if (CurrentTab == 1)
-            {
-                @if (_createdEvents != null && _createdEvents.Any())
-                {
-                    <div class="events-list">
-                        @foreach (var ev in _createdEvents)
+                <div class="info-row">
+                    <span class="info-label">Дата рождения:</span>
+                    <span class="info-value">
+                        @if (user?.DateOfBirth != null)
                         {
-                            <div class="event-item">
-                                <div class="event-info">
-                                    <h3>@ev.Title</h3>
-                                    <p>📅 @ev.StartDate.ToString("dd.MM.yyyy") • 📍 @ev.Location</p>
-                                </div>
-                                <div class="event-actions">
-                                    <button class="btn-view" @onclick="() => GoToEvent(ev.Id)" title="Просмотр">👁️</button>
-                                    <button class="btn-edit" @onclick="() => EditEvent(ev.Id)" title="Редактировать">✏️</button>
-                                    <button class="btn-delete" @onclick="() => DeleteEvent(ev.Id)" title="Удалить">🗑️</button>
-                                </div>
-                            </div>
+                            @user.DateOfBirth.Value.ToString("dd.MM.yyyy")
+                            <span class="age-badge">(@CalculateAge(user.DateOfBirth.Value) лет)</span>
                         }
+                        else
+                        {
+                            <span class="not-specified">Не указана</span>
+                        }
+                    </span>
+                </div>
+            </div>
+
+            <!-- Кнопка редактирования профиля -->
+            <button class="btn-edit" @onclick="() => showEditModal = true">
+                ✏️ Редактировать профиль
+            </button>
+        </div>
+
+        <!-- Статистика (кликабельные карточки) -->
+        <div class="stats-grid">
+            <div class="stat-card clickable" @onclick="NavigateToCreatedEvents">
+                <div class="stat-value">@(createdEvents?.Count ?? 0)</div>
+                <div class="stat-label">Создано мероприятий</div>
+            </div>
+            <div class="stat-card clickable" @onclick="NavigateToParticipatedEvents">
+                <div class="stat-value">@(participatedEvents?.Count ?? 0)</div>
+                <div class="stat-label">Посещено мероприятий</div>
+            </div>
+        </div>
+
+        
+
+        <!-- Контент табов -->
+        <div class="tab-content">
+            @if (activeTab == "created")
+            {
+                if (createdEvents != null && createdEvents.Any())
+                {
+                    <div class="events-table-container">
+                        <table class="events-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Название</th>
+                                    <th>Дата</th>
+                                    <th>Место</th>
+                                    <th>Статус</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var ev in createdEvents)
+                                {
+                                    <tr>
+                                        <td data-label="ID">@ev.Id</td>
+                                        <td data-label="Название">@ev.Title</td>
+                                        <td data-label="Дата">@ev.StartDate.ToString("dd.MM.yyyy HH:mm")</td>
+                                        <td data-label="Место">@ev.Location</td>
+                                        <td data-label="Статус">
+                                            <span class="status-badge status-@ev.Status.ToString().ToLower()">
+                                                @GetStatusText(ev.Status)
+                                            </span>
+                                        </td>
+                                        <td data-label="Действия">
+                                            <a href="@($"/event/{ev.Id}")" class="action-link">Просмотр</a>
+                                            <a href="@($"/edit/{ev.Id}")" class="action-link">✏️</a>
+                                            <button class="action-delete" @onclick="() => DeleteEvent(ev.Id)">🗑️</button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
                     </div>
                 }
                 else
                 {
                     <div class="empty-state">
                         <p>📭 У вас пока нет созданных мероприятий</p>
-                        @if (_isProfileComplete)
-                        {
-                            <a href="/create" class="btn-primary">➕ Создать мероприятие</a>
-                        }
+                        <a href="/create" class="btn-primary">➕ Создать мероприятие</a>
                     </div>
                 }
             }
             else
             {
-                @if (_registeredEvents != null && _registeredEvents.Any())
+                if (participatedEvents != null && participatedEvents.Any())
                 {
-                    <div class="events-list">
-                        @foreach (var ev in _registeredEvents)
-                        {
-                            <div class="event-item">
-                                <div class="event-info">
-                                    <h3>@ev.Title</h3>
-                                    <p>📅 @ev.StartDate.ToString("dd.MM.yyyy") • 📍 @ev.Location</p>
-                                </div>
-                                <div class="event-actions">
-                                    <button class="btn-view" @onclick="() => GoToEvent(ev.Id)" title="Просмотр">👁️</button>
-                                </div>
-                            </div>
-                        }
+                    <div class="events-table-container">
+                        <table class="events-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Название</th>
+                                    <th>Дата</th>
+                                    <th>Место</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var ev in participatedEvents)
+                                {
+                                    <tr>
+                                        <td data-label="ID">@ev.Id</td>
+                                        <td data-label="Название">@ev.Title</td>
+                                        <td data-label="Дата">@ev.StartDate.ToString("dd.MM.yyyy HH:mm")</td>
+                                        <td data-label="Место">@ev.Location</td>
+                                        <td data-label="Действия">
+                                            <a href="@($"/event/{ev.Id}")" class="action-link">Просмотр</a>
+                                            @if (ev.StartDate < DateTime.Now)
+                                            {
+                                                <a href="@($"/feedback/{ev.Id}")" class="action-link feedback">
+                                                    Оставить отзыв
+                                                </a>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
                     </div>
                 }
                 else
                 {
                     <div class="empty-state">
-                        <p>🎫 Вы пока не участвуете в мероприятиях</p>
+                        <p>🎫 Вы пока не посетили ни одного мероприятия</p>
                         <a href="/events" class="btn-primary">📋 Найти мероприятия</a>
                     </div>
                 }
             }
         </div>
+
+        <a href="/" class="btn-back">Вернуться на главную</a>
     }
 </div>
 
+<!-- Модальное окно редактирования профиля -->
+@if (showEditModal)
+{
+    <div class="modal-overlay" @onclick="() => showEditModal = false">
+        <div class="modal-content" @onclick:stopPropagation="true">
+            <h2>✏️ Редактировать профиль</h2>
+
+            <div class="edit-form">
+                <div class="form-group">
+                    <label for="firstName">Имя</label>
+                    <input type="text" id="firstName" class="form-control" @bind="editFirstName" />
+                </div>
+
+                <div class="form-group">
+                    <label for="lastName">Фамилия</label>
+                    <input type="text" id="lastName" class="form-control" @bind="editLastName" />
+                </div>
+
+                <div class="form-group">
+                    <label for="dateOfBirth">Дата рождения</label>
+                    <input type="date" id="dateOfBirth" class="form-control" @bind="editDateOfBirth" />
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-secondary" @onclick="() => showEditModal = false">Отмена</button>
+                <button class="btn-primary" @onclick="SaveProfile">Сохранить</button>
+            </div>
+        </div>
+    </div>
+}
+
+
+
 @code {
-    private ApplicationUser? _user;
-    private List<Event>? _createdEvents;
-    private List<Event>? _registeredEvents;
-    private int CurrentTab = 1;
-    private bool _isLoading = true;
+    private ApplicationUser? user;
+    private List<Event>? createdEvents;
+    private List<Event>? participatedEvents;
+    private string activeTab = "created";
+    private bool isLoading = true;
+    private bool showEditModal = false;
 
-    private string? _editFirstName;
-    private string? _editLastName;
-    private DateTime? _editDateOfBirth;
+    private string? editFirstName;
+    private string? editLastName;
+    private DateTime? editDateOfBirth;
 
-    private bool _isProfileComplete => !string.IsNullOrEmpty(_editFirstName) &&
-                                        !string.IsNullOrEmpty(_editLastName) &&
-                                        _editDateOfBirth != null;
+    private void NavigateToCreatedEvents()
+    {
+        NavigationManager.NavigateTo("/profile/created");
+    }
+
+    private void NavigateToParticipatedEvents()
+    {
+        NavigationManager.NavigateTo("/profile/participated");
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -208,7 +247,7 @@
 
     private async Task LoadData()
     {
-        _isLoading = true;
+        isLoading = true;
 
         try
         {
@@ -217,60 +256,66 @@
 
             if (!string.IsNullOrEmpty(userId))
             {
-                _user = await UserService.GetUserByIdAsync(userId);
+                user = await UserManager.FindByIdAsync(userId);
 
-                if (_user != null)
+                if (user != null)
                 {
-                    _createdEvents = await EventService.GetEventsByOrganizerAsync(_user.Id);
-                    var participations = await ParticipantService.GetParticipationsByUserAsync(_user.Id);
-                    _registeredEvents = participations.Select(p => p.Event).ToList();
+                    editFirstName = user.FirstName;
+                    editLastName = user.LastName;
+                    editDateOfBirth = user.DateOfBirth;
 
-                    _editFirstName = _user.FirstName;
-                    _editLastName = _user.LastName;
-                    _editDateOfBirth = _user.DateOfBirth;
+                    createdEvents = await EventService.GetEventsByOrganizerAsync(user.Id);
+
+                    var participations = await ParticipantService.GetParticipationsByUserAsync(user.Id);
+                    participatedEvents = participations
+                        .Where(p => p.Event != null)
+                        .Select(p => p.Event)
+                        .ToList();
                 }
             }
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Ошибка загрузки профиля");
+            Console.WriteLine($"Ошибка загрузки профиля: {ex.Message}");
         }
         finally
         {
-            _isLoading = false;
+            isLoading = false;
         }
     }
 
-    private string GetInitials()
+    private int CalculateAge(DateTime birthDate)
     {
-        if (!string.IsNullOrEmpty(_editFirstName) && !string.IsNullOrEmpty(_editLastName))
+        var today = DateTime.Today;
+        var age = today.Year - birthDate.Year;
+        if (birthDate.Date > today.AddYears(-age)) age--;
+        return age;
+    }
+
+    private string GetStatusText(EventStatus status)
+    {
+        return status switch
         {
-            return $"{_editFirstName[0]}{_editLastName[0]}";
-        }
-        return "👤";
+            EventStatus.Draft => "Черновик",
+            EventStatus.Published => "Опубликовано",
+            EventStatus.Cancelled => "Отменено",
+            EventStatus.Completed => "Завершено",
+            _ => status.ToString()
+        };
     }
 
     private async Task SaveProfile()
     {
-        if (_user != null)
+        if (user != null)
         {
-            _user.FirstName = _editFirstName;
-            _user.LastName = _editLastName;
-            _user.DateOfBirth = _editDateOfBirth;
+            user.FirstName = editFirstName;
+            user.LastName = editLastName;
+            user.DateOfBirth = editDateOfBirth;
 
-            await UserManager.UpdateAsync(_user);
-            await LoadData(); // Перезагружаем данные
+            await UserManager.UpdateAsync(user);
+            showEditModal = false;
+            await LoadData();
         }
-    }
-
-    private void GoToEvent(int id)
-    {
-        NavigationManager.NavigateTo($"/event/{id}");
-    }
-
-    private void EditEvent(int id)
-    {
-        NavigationManager.NavigateTo($"/edit/{id}");
     }
 
     private async Task DeleteEvent(int id)
@@ -279,10 +324,5 @@
         {
             await LoadData();
         }
-    }
-
-    private void RefreshPage()
-    {
-        NavigationManager.NavigateTo("/profile", true);
     }
 }

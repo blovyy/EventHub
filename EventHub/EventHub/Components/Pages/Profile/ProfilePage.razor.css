@@ -1,20 +1,22 @@
-﻿/* ===== СТРАНИЦА ПРОФИЛЯ - ПАСТЕЛЬНЫЕ СИНИЕ ТОНА ===== */
-
-.profile-container {
+﻿.profile-container {
     max-width: 1200px;
     margin: 2rem auto;
-    padding: 0 1.5rem;
-    animation: fadeIn 0.5s ease;
+    padding: 0 20px;
 }
 
-/* ===== ЗАГРУЗЧИК ===== */
+.profile-header {
+    margin-bottom: 2rem;
+}
+
+.profile-title {
+    color: #5f8fd9;
+    font-size: 2rem;
+    margin: 0;
+}
+
 .loading-spinner {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 300px;
     text-align: center;
+    padding: 3rem;
 }
 
 .spinner {
@@ -24,7 +26,7 @@
     border-top-color: #8fb6ff;
     border-radius: 50%;
     animation: spin 1s linear infinite;
-    margin-bottom: 1rem;
+    margin: 0 auto 1rem;
 }
 
 @keyframes spin {
@@ -33,146 +35,108 @@
     }
 }
 
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
-    }
-}
-
-@keyframes slideUp {
-    from {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* ===== СООБЩЕНИЕ ОБ ОШИБКЕ ===== */
-.error-message {
+.profile-info-card {
     background: white;
-    border-radius: 24px;
-    padding: 3rem 2rem;
-    text-align: center;
-    box-shadow: 0 10px 30px rgba(143, 182, 255, 0.1);
-    max-width: 500px;
-    margin: 3rem auto;
-    animation: slideUp 0.5s ease;
-    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+    box-shadow: 0 5px 20px rgba(143, 182, 255, 0.1);
+    border: 1px solid #d4e0f0;
 }
 
-    .error-message h2 {
+    .profile-info-card h2 {
         color: #5f8fd9;
-        font-size: 1.8rem;
-        margin-bottom: 1rem;
+        margin-top: 0;
+        margin-bottom: 1.5rem;
+        font-size: 1.3rem;
     }
 
-    .error-message p {
-        color: #64748b;
-        margin-bottom: 2rem;
-        font-size: 1.1rem;
-    }
-
-.error-actions {
+.info-grid {
     display: flex;
+    flex-direction: column;
     gap: 1rem;
-    justify-content: center;
+    margin-bottom: 1.5rem;
 }
 
-/* ===== ОСНОВНЫЕ КНОПКИ ===== */
-.btn-primary {
-    background: linear-gradient(145deg, #8fb6ff, #5f8fd9);
-    color: white;
-    border: none;
-    padding: 0.8rem 2rem;
-    border-radius: 50px;
-    font-size: 1rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 15px rgba(143, 182, 255, 0.3);
-    text-decoration: none;
-    display: inline-block;
-    text-align: center;
-}
-
-    .btn-primary:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 8px 25px rgba(143, 182, 255, 0.4);
-    }
-
-    .btn-primary:active {
-        transform: translateY(0);
-    }
-
-    .btn-primary:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-        transform: none;
-        box-shadow: none;
-    }
-
-.btn-secondary {
-    background: white;
-    color: #64748b;
-    border: 2px solid #d4e0f0;
-    padding: 0.8rem 2rem;
-    border-radius: 50px;
-    font-size: 1rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    text-decoration: none;
-    display: inline-block;
-    text-align: center;
-}
-
-    .btn-secondary:hover {
-        border-color: #8fb6ff;
-        color: #5f8fd9;
-        transform: translateY(-2px);
-    }
-
-    .btn-secondary:active {
-        transform: translateY(0);
-    }
-
-/* ===== КНОПКА РЕДАКТИРОВАНИЯ ПРОФИЛЯ ===== */
-.btn-edit-profile {
-    background: white;
-    color: #5f8fd9;
-    border: 2px solid #8fb6ff;
-    padding: 0.8rem 1.8rem;
-    border-radius: 50px;
-    font-size: 1rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.3s ease;
+.info-row {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    white-space: nowrap;
+    align-items: baseline;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #eef2f6;
 }
 
-    .btn-edit-profile:hover {
-        background: linear-gradient(145deg, #8fb6ff, #5f8fd9);
+.info-label {
+    width: 150px;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.info-value {
+    color: #2c3e50;
+    flex: 1;
+}
+
+.age-badge {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.2rem 0.6rem;
+    background: #e6f0ff;
+    color: #5f8fd9;
+    border-radius: 20px;
+    font-size: 0.8rem;
+}
+
+.not-specified {
+    color: #a0b8d0;
+    font-style: italic;
+}
+
+.btn-edit {
+    padding: 0.5rem 1.5rem;
+    background: white;
+    border: 2px solid #8fb6ff;
+    border-radius: 30px;
+    color: #5f8fd9;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+    .btn-edit:hover {
+        background: linear-gradient(135deg, #5f8fd9, #8fb6ff);
         color: white;
         transform: translateY(-2px);
-        box-shadow: 0 5px 15px rgba(143, 182, 255, 0.3);
     }
 
-    .btn-edit-profile:active {
-        transform: translateY(0);
-    }
+.stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
 
-/* ===== КНОПКИ ТАБОВ ===== */
+.stat-card {
+    background: white;
+    border-radius: 16px;
+    padding: 1.5rem;
+    text-align: center;
+    box-shadow: 0 5px 20px rgba(143, 182, 255, 0.1);
+    border: 1px solid #d4e0f0;
+}
+
+.stat-value {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #5f8fd9;
+    line-height: 1;
+    margin-bottom: 0.5rem;
+}
+
+.stat-label {
+    color: #64748b;
+    font-size: 0.95rem;
+}
+
 .profile-tabs {
     display: flex;
     gap: 0.5rem;
@@ -189,9 +153,8 @@
     font-weight: 500;
     color: #64748b;
     cursor: pointer;
-    transition: all 0.3s ease;
-    position: relative;
-    border-radius: 12px 12px 0 0;
+    transition: all 0.3s;
+    border-radius: 8px 8px 0 0;
 }
 
     .tab-button:hover {
@@ -202,6 +165,7 @@
     .tab-button.active {
         color: #5f8fd9;
         font-weight: 600;
+        position: relative;
     }
 
         .tab-button.active::after {
@@ -212,249 +176,153 @@
             width: 100%;
             height: 3px;
             background: linear-gradient(90deg, #b8d1ff, #8fb6ff);
-            border-radius: 3px 3px 0 0;
+            border-radius: 3px;
         }
 
-/* ===== КНОПКИ ДЕЙСТВИЙ С МЕРОПРИЯТИЯМИ ===== */
-.event-actions {
-    display: flex;
-    gap: 0.5rem;
-}
-
-.btn-view, .btn-edit, .btn-delete {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    border: none;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-}
-
-.btn-view {
-    background: #e6f0ff;
-    color: #5f8fd9;
-}
-
-    .btn-view:hover {
-        background: #5f8fd9;
-        color: white;
-        transform: scale(1.1);
-        box-shadow: 0 4px 12px rgba(95, 143, 217, 0.3);
-    }
-
-.btn-edit {
-    background: #fff3d6;
-    color: #b68b40;
-}
-
-    .btn-edit:hover {
-        background: #b68b40;
-        color: white;
-        transform: scale(1.1);
-        box-shadow: 0 4px 12px rgba(182, 139, 64, 0.3);
-    }
-
-.btn-delete {
-    background: #ffe6e6;
-    color: #d32f2f;
-}
-
-    .btn-delete:hover {
-        background: #d32f2f;
-        color: white;
-        transform: scale(1.1);
-        box-shadow: 0 4px 12px rgba(211, 47, 47, 0.3);
-    }
-
-/* ===== КНОПКИ В МОДАЛЬНОМ ОКНЕ ===== */
-.modal-actions {
-    display: flex;
-    gap: 1rem;
-    justify-content: flex-end;
-    margin-top: 2rem;
-}
-
-    .modal-actions .btn-primary,
-    .modal-actions .btn-secondary {
-        padding: 0.6rem 1.5rem;
-        min-width: 100px;
-    }
-
-/* ===== ШАПКА ПРОФИЛЯ ===== */
-.profile-header {
+.events-table-container {
     background: white;
-    border-radius: 24px;
-    padding: 2rem;
-    display: flex;
-    align-items: center;
-    gap: 2rem;
-    box-shadow: 0 10px 30px rgba(143, 182, 255, 0.1);
-    margin-bottom: 2rem;
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    animation: slideUp 0.5s ease;
+    border-radius: 16px;
+    padding: 1rem;
+    box-shadow: 0 5px 20px rgba(143, 182, 255, 0.1);
+    border: 1px solid #d4e0f0;
+    overflow-x: auto;
 }
 
-.profile-avatar {
-    width: 100px;
-    height: 100px;
-    border-radius: 50%;
-    background: linear-gradient(145deg, #b8d1ff, #8fb6ff);
-    color: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 2.5rem;
-    font-weight: 600;
-    box-shadow: 0 5px 15px rgba(143, 182, 255, 0.3);
-    border: 4px solid white;
+.events-table {
+    width: 100%;
+    border-collapse: collapse;
 }
 
-.profile-info {
-    flex: 1;
-}
-
-    .profile-info h2 {
-        color: #2c3e50;
-        font-size: 1.8rem;
-        margin-bottom: 0.3rem;
+    .events-table th {
+        text-align: left;
+        padding: 1rem;
+        color: #5f8fd9;
+        font-weight: 600;
+        border-bottom: 2px solid #d4e0f0;
     }
 
-.profile-email {
-    color: #64748b;
-    font-size: 1rem;
-    margin-bottom: 0.5rem;
-}
+    .events-table td {
+        padding: 1rem;
+        border-bottom: 1px solid #eef2f6;
+        color: #2c3e50;
+    }
 
-.profile-badges {
-    display: flex;
-    gap: 0.5rem;
-}
+    .events-table tr:last-child td {
+        border-bottom: none;
+    }
 
-.badge {
-    padding: 0.3rem 1rem;
-    border-radius: 50px;
+    .events-table tr:hover td {
+        background: #f8f9fc;
+    }
+
+.status-badge {
+    display: inline-block;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
     font-size: 0.85rem;
     font-weight: 500;
 }
 
-.badge-success {
+.status-draft {
+    background: #e2e3e5;
+    color: #383d41;
+}
+
+.status-published {
     background: #d4edda;
     color: #155724;
 }
 
-.badge-warning {
-    background: #fff3cd;
-    color: #856404;
+.status-cancelled {
+    background: #f8d7da;
+    color: #721c24;
 }
 
-/* ===== СТАТИСТИКА ===== */
-.stats-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1.5rem;
-    margin-bottom: 2rem;
+.status-completed {
+    background: #cce5ff;
+    color: #004085;
 }
 
-.stat-card {
-    background: white;
-    border-radius: 20px;
-    padding: 1.5rem;
-    text-align: center;
-    box-shadow: 0 5px 20px rgba(143, 182, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    animation: slideUp 0.5s ease;
-    animation-fill-mode: both;
-}
-
-    .stat-card:nth-child(1) {
-        animation-delay: 0.1s;
-    }
-
-    .stat-card:nth-child(2) {
-        animation-delay: 0.2s;
-    }
-
-.stat-value {
-    font-size: 2.5rem;
-    font-weight: 700;
+.action-link {
     color: #5f8fd9;
-    line-height: 1;
-    margin-bottom: 0.5rem;
+    text-decoration: none;
+    margin-right: 1rem;
+    font-size: 0.9rem;
 }
 
-.stat-label {
-    color: #64748b;
-    font-size: 0.95rem;
-    font-weight: 500;
-}
-
-/* ===== СПИСОК МЕРОПРИЯТИЙ ===== */
-.events-list {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    animation: slideUp 0.5s ease;
-}
-
-.event-item {
-    background: white;
-    border-radius: 16px;
-    padding: 1.2rem 1.5rem;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    box-shadow: 0 5px 15px rgba(143, 182, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    transition: all 0.3s ease;
-    cursor: pointer;
-}
-
-    .event-item:hover {
-        transform: translateX(5px);
-        box-shadow: 0 8px 25px rgba(143, 182, 255, 0.2);
-        border-color: #b8d1ff;
+    .action-link:hover {
+        text-decoration: underline;
     }
 
-.event-info h3 {
-    color: #2c3e50;
-    font-size: 1.2rem;
-    margin-bottom: 0.3rem;
-}
+    .action-link.feedback {
+        color: #28a745;
+    }
 
-.event-info p {
-    color: #64748b;
+.action-delete {
+    background: none;
+    border: none;
+    color: #dc3545;
+    cursor: pointer;
     font-size: 0.9rem;
-    margin: 0;
+    padding: 0;
 }
 
-/* ===== ПУСТОЕ СОСТОЯНИЕ ===== */
+    .action-delete:hover {
+        text-decoration: underline;
+    }
+
 .empty-state {
     text-align: center;
-    padding: 3rem 2rem;
+    padding: 3rem;
     background: white;
-    border-radius: 24px;
+    border-radius: 16px;
     box-shadow: 0 5px 20px rgba(143, 182, 255, 0.1);
-    color: #64748b;
+    border: 1px solid #d4e0f0;
 }
 
     .empty-state p {
-        font-size: 1.1rem;
+        color: #64748b;
         margin-bottom: 1.5rem;
     }
 
-.hint {
-    font-size: 0.9rem;
-    color: #a0b8d0;
-    margin-top: 0.5rem;
+.btn-primary {
+    display: inline-block;
+    padding: 0.8rem 2rem;
+    background: linear-gradient(135deg, #5f8fd9, #8fb6ff);
+    color: white;
+    border: none;
+    border-radius: 30px;
+    font-size: 1rem;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 5px 15px rgba(143, 182, 255, 0.3);
 }
 
-/* ===== МОДАЛЬНОЕ ОКНО ===== */
-.modal {
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(143, 182, 255, 0.4);
+    }
+
+.btn-back {
+    display: inline-block;
+    margin-top: 2rem;
+    padding: 0.6rem 1.5rem;
+    color: #64748b;
+    text-decoration: none;
+    border: 1px solid #d4e0f0;
+    border-radius: 30px;
+    transition: all 0.3s;
+}
+
+    .btn-back:hover {
+        background: #f8f9fc;
+        color: #5f8fd9;
+        border-color: #8fb6ff;
+    }
+
+.modal-overlay {
     position: fixed;
     top: 0;
     left: 0;
@@ -466,81 +334,120 @@
     align-items: center;
     justify-content: center;
     z-index: 1000;
-    animation: fadeIn 0.3s ease;
 }
 
 .modal-content {
     background: white;
     border-radius: 24px;
     padding: 2rem;
-    max-width: 450px;
+    max-width: 500px;
     width: 90%;
     max-height: 80vh;
     overflow-y: auto;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
     animation: slideUp 0.3s ease;
 }
 
-    .modal-content h2 {
-        color: #5f8fd9;
-        margin-bottom: 1.5rem;
-        font-size: 1.5rem;
-        text-align: center;
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
     }
 
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.modal-content h2 {
+    color: #5f8fd9;
+    margin-top: 0;
+    margin-bottom: 1.5rem;
+}
+
+.edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    margin-bottom: 1.5rem;
+}
+
 .form-group {
-    margin-bottom: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
 }
 
     .form-group label {
-        display: block;
-        margin-bottom: 0.3rem;
-        color: #2c3e50;
+        color: #5f8fd9;
         font-weight: 500;
-        font-size: 0.9rem;
     }
 
-.input-field {
-    width: 100%;
+.form-control {
     padding: 0.8rem 1rem;
     border: 2px solid #d4e0f0;
     border-radius: 12px;
     font-size: 1rem;
-    transition: all 0.3s ease;
-    background: #f8f9fc;
+    transition: all 0.3s;
 }
 
-    .input-field:focus {
+    .form-control:focus {
         outline: none;
         border-color: #8fb6ff;
-        background: white;
-        box-shadow: 0 0 0 4px rgba(143, 182, 255, 0.1);
+        box-shadow: 0 0 0 3px rgba(143, 182, 255, 0.1);
     }
 
-/* ===== АДАПТИВНОСТЬ ===== */
+.modal-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: flex-end;
+    margin-top: 1rem;
+}
+
+.btn-secondary {
+    padding: 0.6rem 1.5rem;
+    background: white;
+    border: 2px solid #d4e0f0;
+    border-radius: 30px;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+    .btn-secondary:hover {
+        border-color: #8fb6ff;
+        color: #5f8fd9;
+    }
+
 @media (max-width: 768px) {
-    .profile-container {
-        padding: 0 1rem;
+    .events-table thead {
+        display: none;
     }
 
-    .profile-header {
-        flex-direction: column;
-        text-align: center;
-        padding: 1.5rem;
+    .events-table tr {
+        display: block;
+        margin-bottom: 1rem;
+        border: 1px solid #d4e0f0;
+        border-radius: 8px;
     }
 
-    .profile-avatar {
-        margin: 0 auto;
+    .events-table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid #eef2f6;
     }
 
-    .btn-edit-profile {
-        width: 100%;
-        justify-content: center;
-    }
+        .events-table td:before {
+            content: attr(data-label);
+            font-weight: 600;
+            color: #5f8fd9;
+            margin-right: 1rem;
+        }
 
     .stats-grid {
         grid-template-columns: 1fr;
-        gap: 1rem;
     }
 
     .profile-tabs {
@@ -551,7 +458,7 @@
     .tab-button {
         width: 100%;
         text-align: center;
-        border-radius: 12px;
+        border-radius: 8px;
     }
 
         .tab-button.active::after {
@@ -559,59 +466,17 @@
         }
 
         .tab-button.active {
-            background: linear-gradient(145deg, #b8d1ff, #8fb6ff);
+            background: linear-gradient(135deg, #5f8fd9, #8fb6ff);
             color: white;
         }
-
-    .event-item {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 1rem;
-    }
-
-    .event-actions {
-        width: 100%;
-        justify-content: flex-end;
-    }
-
-    .error-actions {
-        flex-direction: column;
-    }
-
-    .modal-actions {
-        flex-direction: column;
-    }
-
-        .modal-actions .btn-primary,
-        .modal-actions .btn-secondary {
-            width: 100%;
-        }
 }
 
-@media (max-width: 480px) {
-    .profile-container {
-        margin: 1rem auto;
-    }
-
-    .profile-header {
-        padding: 1.2rem;
-    }
-
-    .profile-avatar {
-        width: 80px;
-        height: 80px;
-        font-size: 2rem;
-    }
-
-    .profile-info h2 {
-        font-size: 1.5rem;
-    }
-
-    .stat-value {
-        font-size: 2rem;
-    }
-
-    .modal-content {
-        padding: 1.5rem;
-    }
+.stat-card.clickable {
+    cursor: pointer;
+    transition: all 0.3s ease;
 }
+
+    .stat-card.clickable:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 30px rgba(143, 182, 255, 0.2);
+    }
