@@ -1,143 +1,79 @@
 ﻿@page "/events"
+@using EventHub.Data
 @using EventHub.Data.Models
-@using EventHub.Services.Interfaces
-@inject IEventService EventService
-@inject ICategoryService CategoryService
-@inject NavigationManager NavigationManager
+@using Microsoft.EntityFrameworkCore
 
-<PageTitle>Мероприятия - EventHub</PageTitle>
+@inject IDbContextFactory<ApplicationDbContext> DbContextFactory
+@inject NavigationManager NavigationManager
 
 <div class="events-page">
     <div class="container">
         <div class="page-header">
-            <h1 class="page-title">📋 Все мероприятия</h1>
-            <p class="page-description">Найдите событие по душе</p>
+            <h1 class="page-title">📋 Мероприятия</h1>
+            <p class="page-description">Только одобренные администратором мероприятия</p>
         </div>
 
         @if (isLoading)
         {
-            <div class="loading-spinner">
-                <div class="spinner"></div>
-                <p>Загрузка мероприятий...</p>
+            <div class="loading-spinner">Загрузка...</div>
+        }
+        else if (approvedEvents == null || !approvedEvents.Any())
+        {
+            <div class="empty-state">
+                <p>📭 Нет одобренных мероприятий</p>
+                <a href="/create" class="btn-primary">➕ Создать мероприятие</a>
             </div>
         }
         else
         {
-            <div class="filters-section">
-                <!-- Фильтры и поиск -->
-                <div class="search-box">
-                    <span class="search-icon">🔍</span>
-                    <input type="text"
-                           class="search-input"
-                           placeholder="Поиск мероприятий..."
-                           @bind="searchTerm"
-                           @oninput="ApplyFilters" />
-                </div>
-
-                <div class="filters-row">
-                    <div class="filter-group">
-                        <label class="filter-label">Категория:</label>
-                        <select class="filter-select" @onchange="OnCategoryChange">
-                            <option value="">Все категории</option>
-                            @foreach (var category in categories)
-                            {
-                                <option value="@category.Id">@category.Name</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="filter-group">
-                        <label class="filter-label">Сортировка:</label>
-                        <select class="filter-select" @onchange="OnSortChange">
-                            <option value="dateAsc">По дате (сначала новые)</option>
-                            <option value="dateDesc">По дате (сначала старые)</option>
-                            <option value="priceAsc">По цене (возрастание)</option>
-                            <option value="priceDesc">По цене (убывание)</option>
-                        </select>
-                    </div>
-
-                    <button class="reset-filters-btn" @onclick="ResetFilters">
-                        🔄 Сбросить
-                    </button>
-                </div>
-            </div>
-
-            <div class="results-info">
-                <span class="results-count">Найдено: @filteredEvents.Count() мероприятий</span>
-            </div>
-
-            @if (!filteredEvents.Any())
-            {
-                <div class="no-events">
-                    <div class="no-events-icon">📭</div>
-                    <h3>Мероприятия не найдены</h3>
-                    <p>Попробуйте изменить параметры поиска</p>
-                    <button class="btn-primary" @onclick="ResetFilters">
-                        Сбросить фильтры
-                    </button>
-                </div>
-            }
-            else
-            {
-                <div class="events-grid">
-                    @foreach (var ev in filteredEvents)
-                    {
-                        <div class="event-card" @onclick="() => NavigateToEvent(ev.Id)">
-                            <div class="event-card-image">
-                                <span class="event-date-badge">
-                                    @ev.StartDate.ToString("d MMM")
-                                </span>
-                            </div>
-                            <div class="event-card-content">
-                                <h3 class="event-card-title">@ev.Title</h3>
-                                <div class="event-card-meta">
-                                    <span>📍 @ev.Location</span>
-                                </div>
-                                <p class="event-card-description">
-                                    @(ev.Description.Length > 100 ? ev.Description.Substring(0, 100) + "..." : ev.Description)
-                                </p>
-                                <div class="event-card-footer">
-                                    <span class="event-price">
-                                        @(ev.Price > 0 ? $"{ev.Price:N0} ₽" : "Бесплатно")
-                                    </span>
-                                    <span class="event-details-link">Подробнее →</span>
-                                </div>
+            <div class="events-grid">
+                @foreach (var ev in approvedEvents)
+                {
+                    <div class="event-card" @onclick="() => GoToEvent(ev.Id)">
+                        <div class="event-header">
+                            <h3 class="event-title">@ev.Title</h3>
+                            <span class="event-date">@ev.StartDate.ToString("dd.MM.yyyy")</span>
+                        </div>
+                        <div class="event-body">
+                            <p class="event-description">@ev.Description</p>
+                            <div class="event-details">
+                                <span>📍 @ev.Location</span>
+                                <span>👥 @ev.MaxParticipants мест</span>
+                                <span>💰 @(ev.Price > 0 ? $"{ev.Price} ₽" : "Бесплатно")</span>
                             </div>
                         </div>
-                    }
-                </div>
-            }
+                    </div>
+                }
+            </div>
         }
     </div>
 </div>
 
-@code {
-    private List<Event> allEvents = new();
-    private List<Event> filteredEvents = new();
-    private List<Category> categories = new();
 
-    private string searchTerm = string.Empty;
-    private int selectedCategoryId;
-    private string selectedSort = "dateAsc";
+
+ 
+
+@code {
+    private List<Event>? approvedEvents;
     private bool isLoading = true;
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadDataAsync();
+        await LoadApprovedEvents();
     }
 
-    private async Task LoadDataAsync()
+    private async Task LoadApprovedEvents()
     {
         isLoading = true;
         try
         {
-            // 👇 ВАЖНО: загружаем ПОСЛЕДОВАТЕЛЬНО, а не параллельно
-            allEvents = await EventService.GetAllEventsAsync();
+            await using var context = await DbContextFactory.CreateDbContextAsync();
 
-            // 👇 Ждем завершения первой загрузки, потом загружаем категории
-            categories = await CategoryService.GetAllCategoriesAsync();
-
-            ApplyFilters();
+            // 👇 ПОКАЗЫВАЕМ ТОЛЬКО ОДОБРЕННЫЕ МЕРОПРИЯТИЯ
+            approvedEvents = await context.Events
+                .Where(e => e.ModerationStatus == EventModerationStatus.Approved)
+                .OrderBy(e => e.StartDate)
+                .ToListAsync();
         }
         catch (Exception ex)
         {
@@ -149,60 +85,7 @@
         }
     }
 
-    private void ApplyFilters()
-    {
-        var query = allEvents.AsQueryable();
-
-        // Поиск по тексту
-        if (!string.IsNullOrWhiteSpace(searchTerm))
-        {
-            var term = searchTerm.ToLower();
-            query = query.Where(e =>
-                e.Title.ToLower().Contains(term) ||
-                e.Description.ToLower().Contains(term) ||
-                e.Location.ToLower().Contains(term));
-        }
-
-        // Фильтр по категории
-        if (selectedCategoryId > 0)
-        {
-            query = query.Where(e => e.CategoryId == selectedCategoryId);
-        }
-
-        // Сортировка
-        query = selectedSort switch
-        {
-            "dateAsc" => query.OrderBy(e => e.StartDate),
-            "dateDesc" => query.OrderByDescending(e => e.StartDate),
-            "priceAsc" => query.OrderBy(e => e.Price),
-            "priceDesc" => query.OrderByDescending(e => e.Price),
-            _ => query.OrderBy(e => e.StartDate)
-        };
-
-        filteredEvents = query.ToList();
-    }
-
-    private void OnCategoryChange(ChangeEventArgs e)
-    {
-        selectedCategoryId = int.TryParse(e.Value?.ToString(), out var id) ? id : 0;
-        ApplyFilters();
-    }
-
-    private void OnSortChange(ChangeEventArgs e)
-    {
-        selectedSort = e.Value?.ToString() ?? "dateAsc";
-        ApplyFilters();
-    }
-
-    private void ResetFilters()
-    {
-        searchTerm = string.Empty;
-        selectedCategoryId = 0;
-        selectedSort = "dateAsc";
-        ApplyFilters();
-    }
-
-    private void NavigateToEvent(int id)
+    private void GoToEvent(int id)
     {
         NavigationManager.NavigateTo($"/event/{id}");
     }

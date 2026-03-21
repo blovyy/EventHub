@@ -29,7 +29,7 @@ public class Event
 
     public decimal Price { get; set; }
 
-    // 👇 ДОБАВЛЯЕМ СТАТУС МОДЕРАЦИИ
+    // 👇 СТАТУС МОДЕРАЦИИ
     public EventModerationStatus ModerationStatus { get; set; } = EventModerationStatus.Pending;
 
     public DateTime? ModeratedAt { get; set; }
@@ -39,6 +39,7 @@ public class Event
     [ForeignKey("ModeratedById")]
     public virtual ApplicationUser? ModeratedBy { get; set; }
 
+    // 👇 СТАТУС МЕРОПРИЯТИЯ
     public EventStatus Status { get; set; } = EventStatus.Draft;
 
     public int? CategoryId { get; set; }
@@ -60,7 +61,7 @@ public class Event
     public DateTime? UpdatedAt { get; set; }
 }
 
-// 👇 НОВЫЙ ENUM ДЛЯ СТАТУСА МОДЕРАЦИИ
+// 👇 ЭТОТ ENUM ДОЛЖЕН БЫТЬ
 public enum EventModerationStatus
 {
     Pending,     // Ожидает модерации
@@ -68,6 +69,7 @@ public enum EventModerationStatus
     Rejected     // Отклонено
 }
 
+// 👇 ЭТОТ ENUM ДОЛЖЕН БЫТЬ
 public enum EventStatus
 {
     Draft,      // Черновик

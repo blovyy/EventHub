@@ -1,268 +1,299 @@
 ﻿@page "/admin"
-@page "/admin/event/{id:int}"
 @using EventHub.Data
 @using EventHub.Data.Models
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
-@using System.Security.Claims
-@attribute [Authorize(Roles = "Admin")]
 
+@attribute [Authorize(Roles = "Admin")]
+@rendermode InteractiveServer
 @inject IDbContextFactory<ApplicationDbContext> DbContextFactory
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
 
-<div class="admin-container">
-    <h1>Панель администратора</h1>
+<div class="admin-orders-container">
+    <h3>👑 Панель администратора</h3>
 
-    @if (Id == 0)
+    <div class="stats-cards">
+        <div class="stat-card">
+            <div class="stat-value">@AllEvents.Count</div>
+            <div class="stat-label">Всего мероприятий</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">@AllEvents.Count(x => x.ModerationStatus == EventModerationStatus.Pending)</div>
+            <div class="stat-label">На модерации</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">@AllEvents.Count(x => x.ModerationStatus == EventModerationStatus.Approved)</div>
+            <div class="stat-label">Одобрено</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">@AllEvents.Count(x => x.ModerationStatus == EventModerationStatus.Rejected)</div>
+            <div class="stat-label">Отклонено</div>
+        </div>
+    </div>
+
+    @if (isLoading)
     {
-        <!-- Список всех мероприятий для админа -->
-        <div class="admin-events-list">
-            <h2>Все мероприятия</h2>
-
-            @if (events == null)
-            {
-                <div class="loading-spinner">Загрузка мероприятий...</div>
-            }
-            else
-            {
-                <table class="events-table">
-                    <thead>
+        <div class="loading-spinner">Загрузка мероприятий...</div>
+    }
+    else if (AllEvents.Any())
+    {
+        <div class="table-container">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Название</th>
+                        <th>Организатор</th>
+                        <th>Дата</th>
+                        <th>Статус</th>
+                        <th>Участники</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var ev in AllEvents)
+                    {
                         <tr>
-                            <th>ID</th>
-                            <th>Название</th>
-                            <th>Организатор</th>
-                            <th>Дата</th>
-                            <th>Статус</th>
-                            <th>Участники</th>
-                            <th>Действия</th>
+                            <td data-label="ID">@ev.Id</td>
+                            <td data-label="Название">@ev.Title</td>
+                            <td data-label="Организатор">@ev.OrganizerName</td>
+                            <td data-label="Дата">@ev.StartDate.ToString("dd.MM.yyyy")</td>
+                            <td data-label="Статус">
+                                @{
+                                    var statusClass = ev.ModerationStatus switch
+                                    {
+                                        EventModerationStatus.Pending => "status-pending",
+                                        EventModerationStatus.Approved => "status-approved",
+                                        EventModerationStatus.Rejected => "status-rejected",
+                                        _ => ""
+                                    };
+                                }
+                                <span class="status-badge @statusClass">
+                                    @GetStatusText(ev.ModerationStatus)
+                                </span>
+                            </td>
+                            <td data-label="Участники">@ev.ParticipantCount / @ev.MaxParticipants</td>
+                            <td data-label="Действия">
+                                @if (ev.ModerationStatus == EventModerationStatus.Pending)
+                                {
+                                    <button class="action-btn approve" @onclick="() => ApproveEvent(ev.Id)">✅ Одобрить</button>
+                                    <button class="action-btn reject" @onclick="() => RejectEvent(ev.Id)">❌ Отклонить</button>
+                                }
+                                <a href="/event/@ev.Id" class="action-link">🔍 Просмотр</a>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var ev in events)
-                        {
-                            <tr>
-                                <td>@ev.Id</td>
-                                <td>@ev.Title</td>
-                                <td>@ev.OrganizerName</td>
-                                <td>@ev.StartDate.ToString("dd.MM.yyyy")</td>
-                                <td>
-                                    <span class="status-badge @GetStatusClass(ev.ModerationStatus)">
-                                        @GetModerationStatusName(ev.ModerationStatus)
-                                    </span>
-                                </td>
-                                <td>@ev.ParticipantCount / @ev.MaxParticipants</td>
-                                <td>
-                                    <a href="/admin/event/@ev.Id" class="btn-view">👁️ Просмотр</a>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            }
+                    }
+                </tbody>
+            </table>
         </div>
     }
     else
     {
-        <!-- Детальная карточка мероприятия -->
-        <div class="event-details-container">
-            <h3>Карточка мероприятия № @eventData?.Id</h3>
-            <a href="/admin" class="back-to-list">← Вернуться к списку</a>
-
-            @if (eventData == null)
-            {
-                <div class="loading-spinner">Загрузка...</div>
-            }
-            else
-            {
-                <div class="details-card">
-                    <!-- Информационная карточка -->
-                    <div class="info-header">
-                        <div class="info-icon">📋</div>
-                        <div class="info-title">
-                            <h4>Информация о мероприятии</h4>
-                            <p>Создано: @(eventData.CreatedAt.ToString("dd.MM.yyyy HH:mm"))</p>
-                        </div>
-                    </div>
-
-                    <div class="details-grid">
-                        <!-- Данные организатора -->
-                        <div class="details-section">
-                            <h5 class="section-title">👤 Организатор</h5>
-
-                            @if (eventData.Organizer != null)
-                            {
-                                <div class="detail-item">
-                                    <label class="detail-label">Имя</label>
-                                    <input type="text" readonly class="detail-input" value="@eventData.Organizer.FullName" />
-                                </div>
-
-                                <div class="detail-item">
-                                    <label class="detail-label">Email</label>
-                                    <input type="email" readonly class="detail-input" value="@eventData.Organizer.Email" />
-                                </div>
-
-                                <div class="detail-item">
-                                    <label class="detail-label">Телефон</label>
-                                    <input type="tel" readonly class="detail-input" value="@eventData.Organizer.PhoneNumber" />
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="error-message">
-                                    <p>❌ Данные организатора не найдены</p>
-                                    <p><small>OrganizerId: @eventData.OrganizerId</small></p>
-                                </div>
-                            }
-                        </div>
-
-                        <!-- Информация о мероприятии -->
-                        <div class="details-section">
-                            <h5 class="section-title">📅 Информация о мероприятии</h5>
-
-                            <div class="detail-item">
-                                <label class="detail-label">Название</label>
-                                <input type="text" readonly class="detail-input" value="@eventData.Title" />
-                            </div>
-
-                            <div class="detail-item">
-                                <label class="detail-label">Описание</label>
-                                <textarea readonly class="detail-input textarea" rows="3">@eventData.Description</textarea>
-                            </div>
-
-                            <div class="detail-item">
-                                <label class="detail-label">Дата начала</label>
-                                <input type="text" readonly class="detail-input" value="@(eventData.StartDate.ToString("dd.MM.yyyy HH:mm"))" />
-                            </div>
-
-                            <div class="detail-item">
-                                <label class="detail-label">Место проведения</label>
-                                <input type="text" readonly class="detail-input" value="@eventData.Location" />
-                            </div>
-
-                            <div class="detail-row">
-                                <div class="detail-item half">
-                                    <label class="detail-label">Макс. участников</label>
-                                    <input type="text" readonly class="detail-input" value="@eventData.MaxParticipants" />
-                                </div>
-
-                                <div class="detail-item half">
-                                    <label class="detail-label">Цена</label>
-                                    <input type="text" readonly class="detail-input" value="@(eventData.Price > 0 ? $"{eventData.Price} ₽" : "Бесплатно")" />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Статус мероприятия -->
-                    <div class="status-section">
-                        <h5 class="section-title">⚙️ Статус мероприятия</h5>
-
-                        <div class="status-control">
-                            <select @bind="selectedStatus" class="status-select">
-                                @foreach (var status in Enum.GetValues<EventModerationStatus>())
-                                {
-                                    <option value="@status">@GetModerationStatusName(status)</option>
-                                }
-                            </select>
-
-                            <button type="button" @onclick="UpdateStatus" class="btn-update" disabled="@isUpdating">
-                                @if (isUpdating)
-                                {
-                                    <span>⏳ Обновление...</span>
-                                }
-                                else
-                                {
-                                    <span>Обновить статус</span>
-                                }
-                            </button>
-                        </div>
-
-                        @if (!string.IsNullOrEmpty(updateMessage))
-                        {
-                            <div class="update-message @(updateMessage.Contains("Ошибка") ? "error" : "success")">
-                                @if (updateMessage.Contains("Ошибка"))
-                                {
-                                    <span>⚠️</span>
-                                }
-                                else
-                                {
-                                    <span>✓</span>
-                                }
-                                @updateMessage
-                            </div>
-                        }
-                    </div>
-
-                    <!-- Список участников -->
-                    <div class="participants-section">
-                        <h5 class="section-title">👥 Участники (@(eventData.Participants?.Count ?? 0))</h5>
-
-                        @if (eventData.Participants != null && eventData.Participants.Any())
-                        {
-                            <div class="participants-table">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>ФИО</th>
-                                            <th>Email</th>
-                                            <th>Телефон</th>
-                                            <th>Дата регистрации</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var participant in eventData.Participants)
-                                        {
-                                            <tr>
-                                                <td>@participant.FullName</td>
-                                                <td>@participant.Email</td>
-                                                <td>@participant.PhoneNumber</td>
-                                                <td>@participant.RegisteredAt.ToString("dd.MM.yyyy HH:mm")</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="empty-participants">
-                                Пока нет зарегистрированных участников
-                            </div>
-                        }
-                    </div>
-
-                    <!-- Кнопки навигации -->
-                    <div class="actions-section">
-                        <a href="/admin" class="btn-back">← Назад к списку</a>
-                        <button @onclick="DeleteEvent" class="btn-delete" disabled="@isDeleting">
-                            @if (isDeleting)
-                            {
-                                <span>⏳ Удаление...</span>
-                            }
-                            else
-                            {
-                                <span>🗑️ Удалить мероприятие</span>
-                            }
-                        </button>
-                    </div>
-                </div>
-            }
+        <div class="no-orders">
+            <p>📭 Пока нет мероприятий</p>
+            <p>Мероприятия появятся здесь, когда пользователи начнут их создавать</p>
         </div>
     }
+
+    <div class="actions-section">
+        <a href="/" class="btn-back">← На главную</a>
+    </div>
 </div>
 
+<style>
+    .admin-orders-container {
+        max-width: 1200px;
+        margin: 2rem auto;
+        padding: 0 20px;
+    }
+
+    h3 {
+        color: #5f8fd9;
+        margin-bottom: 2rem;
+        font-size: 1.8rem;
+    }
+
+    .stats-cards {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    .stat-card {
+        background: white;
+        border-radius: 16px;
+        padding: 1.5rem;
+        text-align: center;
+        box-shadow: 0 5px 20px rgba(143, 182, 255, 0.1);
+        border: 1px solid #d4e0f0;
+    }
+
+    .stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #5f8fd9;
+        line-height: 1;
+        margin-bottom: 0.5rem;
+    }
+
+    .stat-label {
+        color: #64748b;
+        font-size: 0.9rem;
+    }
+
+    .loading-spinner {
+        text-align: center;
+        padding: 2rem;
+        color: #64748b;
+    }
+
+    .table-container {
+        overflow-x: auto;
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 5px 20px rgba(143, 182, 255, 0.1);
+        border: 1px solid #d4e0f0;
+    }
+
+    .table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+        .table th {
+            text-align: left;
+            padding: 1rem;
+            color: #5f8fd9;
+            font-weight: 600;
+            border-bottom: 2px solid #d4e0f0;
+            background: #f8f9fc;
+        }
+
+        .table td {
+            padding: 1rem;
+            border-bottom: 1px solid #d4e0f0;
+            color: #2c3e50;
+        }
+
+        .table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .table tr:hover td {
+            background: #f8f9fc;
+        }
+
+    .status-badge {
+        display: inline-block;
+        padding: 0.3rem 0.8rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+
+    .status-pending {
+        background: #fff3cd;
+        color: #856404;
+    }
+
+    .status-approved {
+        background: #d4edda;
+        color: #155724;
+    }
+
+    .status-rejected {
+        background: #f8d7da;
+        color: #721c24;
+    }
+
+    .action-btn {
+        padding: 0.3rem 0.8rem;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.85rem;
+        margin-right: 0.5rem;
+        transition: all 0.3s;
+    }
+
+        .action-btn.approve {
+            background: #d4edda;
+            color: #155724;
+        }
+
+            .action-btn.approve:hover {
+                background: #28a745;
+                color: white;
+            }
+
+        .action-btn.reject {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+            .action-btn.reject:hover {
+                background: #dc3545;
+                color: white;
+            }
+
+    .action-link {
+        color: #5f8fd9;
+        text-decoration: none;
+        padding: 0.3rem 0.8rem;
+        background: #e6f0ff;
+        border-radius: 8px;
+        display: inline-block;
+        transition: all 0.3s;
+    }
+
+        .action-link:hover {
+            background: #5f8fd9;
+            color: white;
+        }
+
+    .no-orders {
+        text-align: center;
+        padding: 4rem;
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 5px 20px rgba(143, 182, 255, 0.1);
+    }
+
+        .no-orders p {
+            color: #64748b;
+            margin: 0.5rem 0;
+        }
+
+    .actions-section {
+        margin-top: 2rem;
+        text-align: center;
+    }
+
+    .btn-back {
+        display: inline-block;
+        padding: 0.6rem 1.5rem;
+        background: white;
+        border: 2px solid #d4e0f0;
+        border-radius: 30px;
+        color: #64748b;
+        text-decoration: none;
+        transition: all 0.3s;
+    }
+
+        .btn-back:hover {
+            border-color: #8fb6ff;
+            color: #5f8fd9;
+        }
+
+   
+</style>
+
 @code {
-    [Parameter] public int Id { get; set; }
+    private List<EventListItem> AllEvents = new();
+    private bool isLoading = true;
 
-    private List<EventListItem>? events;
-    private EventData? eventData;
-    private string? updateMessage { get; set; }
-    private bool isUpdating = false;
-    private bool isDeleting = false;
-    private EventModerationStatus selectedStatus;
-
-    // Класс для списка мероприятий
     private class EventListItem
     {
         public int Id { get; set; }
@@ -274,58 +305,22 @@
         public int ParticipantCount { get; set; }
     }
 
-    // DTO для данных мероприятия
-    private class EventData
-    {
-        public int Id { get; set; }
-        public string Title { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        public DateTime StartDate { get; set; }
-        public string Location { get; set; } = string.Empty;
-        public int MaxParticipants { get; set; }
-        public decimal Price { get; set; }
-        public DateTime CreatedAt { get; set; }
-        public EventModerationStatus ModerationStatus { get; set; }
-        public string OrganizerId { get; set; } = string.Empty;
-
-        public OrganizerData? Organizer { get; set; }
-        public List<ParticipantData> Participants { get; set; } = new();
-    }
-
-    private class OrganizerData
-    {
-        public string FullName { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
-        public string PhoneNumber { get; set; } = string.Empty;
-    }
-
-    private class ParticipantData
-    {
-        public string FullName { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
-        public string PhoneNumber { get; set; } = string.Empty;
-        public DateTime RegisteredAt { get; set; }
-    }
-
     protected override async Task OnInitializedAsync()
     {
-        if (Id == 0)
-        {
-            await LoadEventsList();
-        }
-        else
-        {
-            await LoadEventDetails();
-        }
+        await LoadEvents();
     }
 
-    private async Task LoadEventsList()
+    private async Task LoadEvents()
     {
+        isLoading = true;
         try
         {
             await using var context = await DbContextFactory.CreateDbContextAsync();
 
-            events = await context.Events
+            AllEvents = await context.Events
+                .Include(x => x.Organizer)
+                .Include(x => x.Participants)
+                .OrderByDescending(x => x.CreatedAt)
                 .Select(x => new EventListItem
                 {
                     Id = x.Id,
@@ -336,66 +331,16 @@
                     MaxParticipants = x.MaxParticipants,
                     ParticipantCount = x.Participants.Count
                 })
-                .OrderByDescending(x => x.StartDate)
                 .AsNoTracking()
                 .ToListAsync();
         }
-        catch (Exception ex)
+        finally
         {
-            Console.WriteLine($"Ошибка загрузки списка мероприятий: {ex.Message}");
+            isLoading = false;
         }
     }
 
-    private async Task LoadEventDetails()
-    {
-        try
-        {
-            await using var context = await DbContextFactory.CreateDbContextAsync();
-
-            eventData = await context.Events
-                .Where(x => x.Id == Id)
-                .Select(x => new EventData
-                {
-                    Id = x.Id,
-                    Title = x.Title,
-                    Description = x.Description,
-                    StartDate = x.StartDate,
-                    Location = x.Location,
-                    MaxParticipants = x.MaxParticipants,
-                    Price = x.Price,
-                    CreatedAt = x.CreatedAt,
-                    ModerationStatus = x.ModerationStatus,
-                    OrganizerId = x.OrganizerId,
-                    Organizer = x.Organizer != null ? new OrganizerData
-                    {
-                        FullName = x.Organizer.FirstName + " " + x.Organizer.LastName,
-                        Email = x.Organizer.Email ?? "",
-                        PhoneNumber = x.Organizer.PhoneNumber ?? ""
-                    } : null,
-                    Participants = x.Participants.Select(p => new ParticipantData
-                    {
-                        FullName = p.FullName,
-                        Email = p.Email,
-                        PhoneNumber = p.PhoneNumber,
-                        RegisteredAt = p.RegisteredAt
-                    }).ToList()
-                })
-                .AsNoTracking()
-                .AsSplitQuery()
-                .FirstOrDefaultAsync();
-
-            if (eventData != null)
-            {
-                selectedStatus = eventData.ModerationStatus;
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Ошибка загрузки мероприятия: {ex.Message}");
-        }
-    }
-
-    private string GetModerationStatusName(EventModerationStatus status)
+    private string GetStatusText(EventModerationStatus status)
     {
         return status switch
         {
@@ -406,85 +351,48 @@
         };
     }
 
-    private string GetStatusClass(EventModerationStatus status)
-    {
-        return status switch
-        {
-            EventModerationStatus.Pending => "status-pending",
-            EventModerationStatus.Approved => "status-approved",
-            EventModerationStatus.Rejected => "status-rejected",
-            _ => ""
-        };
-    }
-
-    private async Task UpdateStatus()
+    private async Task ApproveEvent(int eventId)
     {
         try
         {
-            isUpdating = true;
-            updateMessage = null;
-
             await using var context = await DbContextFactory.CreateDbContextAsync();
 
-            var eventToUpdate = await context.Events
-                .FirstOrDefaultAsync(x => x.Id == Id);
-
+            var eventToUpdate = await context.Events.FirstOrDefaultAsync(x => x.Id == eventId);
             if (eventToUpdate != null)
             {
-                eventToUpdate.ModerationStatus = selectedStatus;
+                eventToUpdate.ModerationStatus = EventModerationStatus.Approved;
+                eventToUpdate.Status = EventStatus.Published;
+                eventToUpdate.ModeratedAt = DateTime.UtcNow;
                 await context.SaveChangesAsync();
-
-                updateMessage = "Статус успешно обновлен";
-
-                if (eventData != null)
-                {
-                    eventData.ModerationStatus = selectedStatus;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            updateMessage = $"Ошибка: {ex.Message}";
-            Console.WriteLine($"Ошибка обновления статуса: {ex}");
-        }
-        finally
-        {
-            isUpdating = false;
-            StateHasChanged();
-
-            if (updateMessage != null && !updateMessage.Contains("Ошибка"))
-            {
-                await Task.Delay(3000);
-                updateMessage = null;
+                await LoadEvents();
                 StateHasChanged();
             }
         }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка при одобрении: {ex.Message}");
+        }
     }
 
-    private async Task DeleteEvent()
+    private async Task RejectEvent(int eventId)
     {
         try
         {
-            isDeleting = true;
-
             await using var context = await DbContextFactory.CreateDbContextAsync();
 
-            var eventToDelete = await context.Events
-                .FirstOrDefaultAsync(x => x.Id == Id);
-
-            if (eventToDelete != null)
+            var eventToUpdate = await context.Events.FirstOrDefaultAsync(x => x.Id == eventId);
+            if (eventToUpdate != null)
             {
-                context.Events.Remove(eventToDelete);
+                eventToUpdate.ModerationStatus = EventModerationStatus.Rejected;
+                eventToUpdate.ModeratedAt = DateTime.UtcNow;
                 await context.SaveChangesAsync();
-                NavigationManager.NavigateTo("/admin?deleted=true");
+                await LoadEvents();
+                StateHasChanged();
             }
         }
         catch (Exception ex)
         {
-            updateMessage = $"Ошибка удаления: {ex.Message}";
-            Console.WriteLine($"Ошибка удаления: {ex}");
-            isDeleting = false;
-            StateHasChanged();
+            Console.WriteLine($"Ошибка при отклонении: {ex.Message}");
         }
     }
 }
