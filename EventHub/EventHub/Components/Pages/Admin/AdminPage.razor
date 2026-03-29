@@ -8,10 +8,14 @@
 @rendermode InteractiveServer
 @inject IDbContextFactory<ApplicationDbContext> DbContextFactory
 @inject NavigationManager NavigationManager
-@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <div class="admin-orders-container">
     <h3>👑 Панель администратора</h3>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="admin-message">@message</div>
+    }
 
     <div class="stats-cards">
         <div class="stat-card">
@@ -46,7 +50,8 @@
                         <th>Название</th>
                         <th>Организатор</th>
                         <th>Дата</th>
-                        <th>Статус</th>
+                        <th>Статус модерации</th>
+                        <th>Статус события</th>
                         <th>Участники</th>
                         <th>Действия</th>
                     </tr>
@@ -55,26 +60,22 @@
                     @foreach (var ev in AllEvents)
                     {
                         <tr>
-                            <td data-label="ID">@ev.Id</td>
-                            <td data-label="Название">@ev.Title</td>
-                            <td data-label="Организатор">@ev.OrganizerName</td>
-                            <td data-label="Дата">@ev.StartDate.ToString("dd.MM.yyyy")</td>
-                            <td data-label="Статус">
-                                @{
-                                    var statusClass = ev.ModerationStatus switch
-                                    {
-                                        EventModerationStatus.Pending => "status-pending",
-                                        EventModerationStatus.Approved => "status-approved",
-                                        EventModerationStatus.Rejected => "status-rejected",
-                                        _ => ""
-                                    };
-                                }
-                                <span class="status-badge @statusClass">
-                                    @GetStatusText(ev.ModerationStatus)
+                            <td>@ev.Id</td>
+                            <td>@ev.Title</td>
+                            <td>@ev.OrganizerName</td>
+                            <td>@ev.StartDate.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>
+                                <span class="status-badge @GetModerationBadgeClass(ev.ModerationStatus)">
+                                    @GetModerationText(ev.ModerationStatus)
                                 </span>
                             </td>
-                            <td data-label="Участники">@ev.ParticipantCount / @ev.MaxParticipants</td>
-                            <td data-label="Действия">
+                            <td>
+                                <span class="status-badge @GetEventBadgeClass(ev.Status)">
+                                    @GetEventStatusText(ev.Status)
+                                </span>
+                            </td>
+                            <td>@ev.ParticipantCount / @ev.MaxParticipants</td>
+                            <td class="actions-cell">
                                 @if (ev.ModerationStatus == EventModerationStatus.Pending)
                                 {
                                     <button class="action-btn approve" @onclick="() => ApproveEvent(ev.Id)">✅ Одобрить</button>
@@ -96,6 +97,56 @@
         </div>
     }
 
+    <hr class="section-divider" />
+
+    <h4>💬 Отзывы на модерации</h4>
+
+    @if (isReviewsLoading)
+    {
+        <div class="loading-spinner">Загрузка отзывов...</div>
+    }
+    else if (PendingReviews.Any())
+    {
+        <div class="table-container">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Мероприятие</th>
+                        <th>Пользователь</th>
+                        <th>Оценка</th>
+                        <th>Текст</th>
+                        <th>Дата</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var review in PendingReviews)
+                    {
+                        <tr>
+                            <td>@review.Id</td>
+                            <td>@review.EventTitle</td>
+                            <td>@review.UserName</td>
+                            <td>@review.Rating / 5</td>
+                            <td>@review.Text</td>
+                            <td>@review.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td class="actions-cell">
+                                <button class="action-btn approve" @onclick="() => ApproveReview(review.Id)">✅ Одобрить</button>
+                                <button class="action-btn reject" @onclick="() => RejectReview(review.Id)">❌ Отклонить</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="no-orders">
+            <p>Отзывов на модерации пока нет</p>
+        </div>
+    }
+
     <div class="actions-section">
         <a href="/" class="btn-back">← На главную</a>
     </div>
@@ -103,15 +154,23 @@
 
 <style>
     .admin-orders-container {
-        max-width: 1200px;
+        max-width: 1250px;
         margin: 2rem auto;
         padding: 0 20px;
     }
 
-    h3 {
+    h3, h4 {
         color: #5f8fd9;
-        margin-bottom: 2rem;
-        font-size: 1.8rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .admin-message {
+        margin-bottom: 1rem;
+        padding: 0.9rem 1rem;
+        border-radius: 12px;
+        background: #eef6ff;
+        color: #2c5282;
+        border: 1px solid #cfe2ff;
     }
 
     .stats-cards {
@@ -134,13 +193,12 @@
         font-size: 2rem;
         font-weight: 700;
         color: #5f8fd9;
-        line-height: 1;
         margin-bottom: 0.5rem;
     }
 
     .stat-label {
         color: #64748b;
-        font-size: 0.9rem;
+        font-size: 0.95rem;
     }
 
     .loading-spinner {
@@ -175,22 +233,19 @@
             padding: 1rem;
             border-bottom: 1px solid #d4e0f0;
             color: #2c3e50;
+            vertical-align: top;
         }
 
         .table tr:last-child td {
             border-bottom: none;
         }
 
-        .table tr:hover td {
-            background: #f8f9fc;
-        }
-
     .status-badge {
         display: inline-block;
-        padding: 0.3rem 0.8rem;
+        padding: 0.35rem 0.8rem;
         border-radius: 20px;
         font-size: 0.85rem;
-        font-weight: 500;
+        font-weight: 600;
     }
 
     .status-pending {
@@ -208,14 +263,35 @@
         color: #721c24;
     }
 
+    .status-draft {
+        background: #e2e8f0;
+        color: #334155;
+    }
+
+    .status-published {
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+
+    .status-cancelled {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .status-completed {
+        background: #dcfce7;
+        color: #166534;
+    }
+
     .action-btn {
-        padding: 0.3rem 0.8rem;
+        padding: 0.4rem 0.8rem;
         border: none;
         border-radius: 8px;
         cursor: pointer;
         font-size: 0.85rem;
         margin-right: 0.5rem;
-        transition: all 0.3s;
+        margin-bottom: 0.35rem;
+        transition: all 0.2s;
     }
 
         .action-btn.approve {
@@ -241,11 +317,10 @@
     .action-link {
         color: #5f8fd9;
         text-decoration: none;
-        padding: 0.3rem 0.8rem;
+        padding: 0.4rem 0.8rem;
         background: #e6f0ff;
         border-radius: 8px;
         display: inline-block;
-        transition: all 0.3s;
     }
 
         .action-link:hover {
@@ -253,18 +328,18 @@
             color: white;
         }
 
+    .actions-cell {
+        min-width: 220px;
+    }
+
     .no-orders {
         text-align: center;
-        padding: 4rem;
+        padding: 2rem;
         background: white;
         border-radius: 16px;
         box-shadow: 0 5px 20px rgba(143, 182, 255, 0.1);
+        border: 1px solid #d4e0f0;
     }
-
-        .no-orders p {
-            color: #64748b;
-            margin: 0.5rem 0;
-        }
 
     .actions-section {
         margin-top: 2rem;
@@ -273,13 +348,12 @@
 
     .btn-back {
         display: inline-block;
-        padding: 0.6rem 1.5rem;
+        padding: 0.7rem 1.5rem;
         background: white;
         border: 2px solid #d4e0f0;
         border-radius: 30px;
         color: #64748b;
         text-decoration: none;
-        transition: all 0.3s;
     }
 
         .btn-back:hover {
@@ -287,12 +361,31 @@
             color: #5f8fd9;
         }
 
-   
+    .section-divider {
+        margin: 2rem 0;
+        border: none;
+        border-top: 1px solid #d4e0f0;
+    }
+
+    @@media (max-width: 900px) {
+        .stats-cards {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+
+    @@media (max-width: 600px) {
+        .stats-cards {
+            grid-template-columns: 1fr;
+        }
+    }
 </style>
 
 @code {
     private List<EventListItem> AllEvents = new();
+    private List<ReviewListItem> PendingReviews = new();
     private bool isLoading = true;
+    private bool isReviewsLoading = true;
+    private string? message;
 
     private class EventListItem
     {
@@ -301,18 +394,37 @@
         public string OrganizerName { get; set; } = string.Empty;
         public DateTime StartDate { get; set; }
         public EventModerationStatus ModerationStatus { get; set; }
+        public EventStatus Status { get; set; }
         public int MaxParticipants { get; set; }
         public int ParticipantCount { get; set; }
     }
 
+    private class ReviewListItem
+    {
+        public int Id { get; set; }
+        public int EventId { get; set; }
+        public string EventTitle { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public int Rating { get; set; }
+        public string Text { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        await LoadAllData();
+    }
+
+    private async Task LoadAllData()
+    {
         await LoadEvents();
+        await LoadReviews();
     }
 
     private async Task LoadEvents()
     {
         isLoading = true;
+
         try
         {
             await using var context = await DbContextFactory.CreateDbContextAsync();
@@ -325,9 +437,12 @@
                 {
                     Id = x.Id,
                     Title = x.Title,
-                    OrganizerName = x.Organizer != null ? x.Organizer.FirstName + " " + x.Organizer.LastName : "Неизвестно",
+                    OrganizerName = x.Organizer != null
+                        ? ((x.Organizer.FirstName ?? "") + " " + (x.Organizer.LastName ?? "")).Trim()
+                        : "Неизвестно",
                     StartDate = x.StartDate,
                     ModerationStatus = x.ModerationStatus,
+                    Status = x.Status,
                     MaxParticipants = x.MaxParticipants,
                     ParticipantCount = x.Participants.Count
                 })
@@ -340,59 +455,137 @@
         }
     }
 
-    private string GetStatusText(EventModerationStatus status)
+    private async Task LoadReviews()
     {
-        return status switch
-        {
-            EventModerationStatus.Pending => "⏳ Ожидает модерации",
-            EventModerationStatus.Approved => "✅ Одобрено",
-            EventModerationStatus.Rejected => "❌ Отклонено",
-            _ => status.ToString()
-        };
-    }
+        isReviewsLoading = true;
 
-    private async Task ApproveEvent(int eventId)
-    {
         try
         {
             await using var context = await DbContextFactory.CreateDbContextAsync();
 
-            var eventToUpdate = await context.Events.FirstOrDefaultAsync(x => x.Id == eventId);
-            if (eventToUpdate != null)
-            {
-                eventToUpdate.ModerationStatus = EventModerationStatus.Approved;
-                eventToUpdate.Status = EventStatus.Published;
-                eventToUpdate.ModeratedAt = DateTime.UtcNow;
-                await context.SaveChangesAsync();
-                await LoadEvents();
-                StateHasChanged();
-            }
+            PendingReviews = await context.Reviews
+                .Include(x => x.Event)
+                .Include(x => x.User)
+                .Where(x => x.ModerationStatus == ReviewModerationStatus.Pending)
+                .OrderByDescending(x => x.CreatedAt)
+                .Select(x => new ReviewListItem
+                {
+                    Id = x.Id,
+                    EventId = x.EventId,
+                    EventTitle = x.Event != null ? x.Event.Title : "Без названия",
+                    UserName = x.User != null
+                        ? (((x.User.FirstName ?? "") + " " + (x.User.LastName ?? "")).Trim())
+                        : "Пользователь",
+                    Rating = x.Rating,
+                    Text = x.Text,
+                    CreatedAt = x.CreatedAt
+                })
+                .AsNoTracking()
+                .ToListAsync();
         }
-        catch (Exception ex)
+        finally
         {
-            Console.WriteLine($"Ошибка при одобрении: {ex.Message}");
+            isReviewsLoading = false;
         }
+    }
+
+    private string GetModerationText(EventModerationStatus status) => status switch
+    {
+        EventModerationStatus.Pending => "На модерации",
+        EventModerationStatus.Approved => "Одобрено",
+        EventModerationStatus.Rejected => "Отклонено",
+        _ => status.ToString()
+    };
+
+    private string GetModerationBadgeClass(EventModerationStatus status) => status switch
+    {
+        EventModerationStatus.Pending => "status-pending",
+        EventModerationStatus.Approved => "status-approved",
+        EventModerationStatus.Rejected => "status-rejected",
+        _ => "status-draft"
+    };
+
+    private string GetEventStatusText(EventStatus status) => status switch
+    {
+        EventStatus.Draft => "Черновик",
+        EventStatus.Published => "Опубликовано",
+        EventStatus.Cancelled => "Отменено",
+        EventStatus.Completed => "Завершено",
+        _ => status.ToString()
+    };
+
+    private string GetEventBadgeClass(EventStatus status) => status switch
+    {
+        EventStatus.Draft => "status-draft",
+        EventStatus.Published => "status-published",
+        EventStatus.Cancelled => "status-cancelled",
+        EventStatus.Completed => "status-completed",
+        _ => "status-draft"
+    };
+
+    private async Task ApproveEvent(int eventId)
+    {
+        await using var context = await DbContextFactory.CreateDbContextAsync();
+
+        var eventToUpdate = await context.Events.FirstOrDefaultAsync(x => x.Id == eventId);
+        if (eventToUpdate is null)
+            return;
+
+        eventToUpdate.ModerationStatus = EventModerationStatus.Approved;
+        eventToUpdate.Status = EventStatus.Published;
+        eventToUpdate.ModeratedAt = DateTime.UtcNow;
+
+        await context.SaveChangesAsync();
+        message = $"Мероприятие #{eventId} одобрено.";
+        await LoadEvents();
     }
 
     private async Task RejectEvent(int eventId)
     {
-        try
-        {
-            await using var context = await DbContextFactory.CreateDbContextAsync();
+        await using var context = await DbContextFactory.CreateDbContextAsync();
 
-            var eventToUpdate = await context.Events.FirstOrDefaultAsync(x => x.Id == eventId);
-            if (eventToUpdate != null)
-            {
-                eventToUpdate.ModerationStatus = EventModerationStatus.Rejected;
-                eventToUpdate.ModeratedAt = DateTime.UtcNow;
-                await context.SaveChangesAsync();
-                await LoadEvents();
-                StateHasChanged();
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Ошибка при отклонении: {ex.Message}");
-        }
+        var eventToUpdate = await context.Events.FirstOrDefaultAsync(x => x.Id == eventId);
+        if (eventToUpdate is null)
+            return;
+
+        eventToUpdate.ModerationStatus = EventModerationStatus.Rejected;
+        eventToUpdate.Status = EventStatus.Draft;
+        eventToUpdate.ModeratedAt = DateTime.UtcNow;
+
+        await context.SaveChangesAsync();
+        message = $"Мероприятие #{eventId} отклонено.";
+        await LoadEvents();
+    }
+
+    private async Task ApproveReview(int reviewId)
+    {
+        await using var context = await DbContextFactory.CreateDbContextAsync();
+
+        var review = await context.Reviews.FirstOrDefaultAsync(x => x.Id == reviewId);
+        if (review is null)
+            return;
+
+        review.ModerationStatus = ReviewModerationStatus.Approved;
+        review.ModeratedAt = DateTime.UtcNow;
+
+        await context.SaveChangesAsync();
+        message = $"Отзыв #{reviewId} одобрен.";
+        await LoadReviews();
+    }
+
+    private async Task RejectReview(int reviewId)
+    {
+        await using var context = await DbContextFactory.CreateDbContextAsync();
+
+        var review = await context.Reviews.FirstOrDefaultAsync(x => x.Id == reviewId);
+        if (review is null)
+            return;
+
+        review.ModerationStatus = ReviewModerationStatus.Rejected;
+        review.ModeratedAt = DateTime.UtcNow;
+
+        await context.SaveChangesAsync();
+        message = $"Отзыв #{reviewId} отклонён.";
+        await LoadReviews();
     }
 }

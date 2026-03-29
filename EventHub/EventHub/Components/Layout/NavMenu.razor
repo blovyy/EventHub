@@ -1,8 +1,8 @@
 ﻿@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Identity
 @using EventHub.Data
+
 @inject NavigationManager NavigationManager
-@inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
 
 <div class="navbar">
@@ -14,7 +14,7 @@
             </a>
         </div>
 
-        <button class="navbar-toggler" @onclick="ToggleNavMenu">
+        <button class="navbar-toggler" type="button" @onclick="ToggleNavMenu">
             <span class="toggler-icon">☰</span>
         </button>
 
@@ -30,6 +30,11 @@
                     <span class="nav-text">Мероприятия</span>
                 </NavLink>
 
+                <NavLink class="nav-link" href="/reviews">
+                    <span class="nav-icon">⭐</span>
+                    <span class="nav-text">Отзывы</span>
+                </NavLink>
+
                 @if (isAuthenticated)
                 {
                     <NavLink class="nav-link" href="/create">
@@ -42,26 +47,26 @@
                         <span class="nav-text">Профиль</span>
                     </NavLink>
                 }
-            </div>
 
-            @if (isAuthenticated && isAdmin)
-            {
-                <NavLink class="nav-link" href="/admin">
-                    <span class="nav-icon">👑</span>
-                    <span class="nav-text">Админ</span>
-                </NavLink>
-            }
+                @if (isAuthenticated && isAdmin)
+                {
+                    <NavLink class="nav-link" href="/admin">
+                        <span class="nav-icon">👑</span>
+                        <span class="nav-text">Админ</span>
+                    </NavLink>
+                }
+            </div>
 
             <div class="nav-actions">
                 @if (isAuthenticated)
                 {
                     <span class="user-greeting">👋 @userName</span>
-                    <a href="/Account/Logout" class="btn-logout">🚪 Выйти</a>
+                    <a href="/Account/Logout" class="btn btn-danger btn-sm">Выйти</a>
                 }
                 else
                 {
-                    <a href="/Account/Login" class="btn-login">Войти</a>
-                    <a href="/Account/Register" class="btn-register">Регистрация</a>
+                    <a href="/Account/Login" class="btn btn-secondary btn-sm">Войти</a>
+                    <a href="/Account/Register" class="btn btn-primary btn-sm">Регистрация</a>
                 }
             </div>
         </div>
@@ -71,10 +76,11 @@
 @code {
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
+
     private bool isAdmin = false;
     private bool collapseNavMenu = true;
     private bool isAuthenticated = false;
-    private string userName = "";
+    private string userName = "Пользователь";
 
     protected override async Task OnInitializedAsync()
     {
@@ -83,32 +89,24 @@
 
     private async Task CheckAuthentication()
     {
-        if (AuthenticationState is not null)
+        if (AuthenticationState is null)
+            return;
+
+        var state = await AuthenticationState;
+        isAuthenticated = state.User.Identity?.IsAuthenticated ?? false;
+        isAdmin = state.User.IsInRole("Admin");
+
+        if (isAuthenticated)
         {
-            var state = await AuthenticationState;
-            isAuthenticated = state.User.Identity?.IsAuthenticated ?? false;
-            isAdmin = state.User.IsInRole("Admin");
-
-            if (isAuthenticated)
-            {
-                var user = await UserManager.GetUserAsync(state.User);
-                userName = user?.FirstName ?? state.User.Identity?.Name ?? "Пользователь";
-            }
+            var user = await UserManager.GetUserAsync(state.User);
+            userName = !string.IsNullOrWhiteSpace(user?.FirstName)
+                ? user!.FirstName!
+                : state.User.Identity?.Name ?? "Пользователь";
         }
-    }
-
-
-    private async Task Logout()
-    {
-        await SignInManager.SignOutAsync();
-        NavigationManager.NavigateTo("/", true);
     }
 
     private void ToggleNavMenu()
     {
         collapseNavMenu = !collapseNavMenu;
     }
-
-
-
 }

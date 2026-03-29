@@ -1,8 +1,10 @@
 ﻿@page "/event/{id:int}"
 @using EventHub.Data
 @using EventHub.Data.Models
-@using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using System.Security.Claims
 
 @inject IDbContextFactory<ApplicationDbContext> DbContextFactory
 @inject NavigationManager NavigationManager
@@ -25,17 +27,15 @@
     else
     {
         <div class="details-card">
-            <!-- Информационная карточка -->
             <div class="info-header">
                 <div class="info-icon">📋</div>
                 <div class="info-title">
                     <h4>@eventData.Title</h4>
-                    <p>Создано: @(eventData.CreatedAt.ToString("dd.MM.yyyy HH:mm"))</p>
+                    <p>Создано: @eventData.CreatedAt.ToString("dd.MM.yyyy HH:mm")</p>
                 </div>
             </div>
 
             <div class="details-grid">
-                <!-- Данные организатора -->
                 <div class="details-section">
                     <h5 class="section-title">👤 Организатор</h5>
 
@@ -45,27 +45,9 @@
                             <label class="detail-label">Имя</label>
                             <div class="detail-value">@eventData.Organizer.FullName</div>
                         </div>
-
-                        <div class="detail-item">
-                            <label class="detail-label">Email</label>
-                            <div class="detail-value">@eventData.Organizer.Email</div>
-                        </div>
-
-                        <div class="detail-item">
-                            <label class="detail-label">Телефон</label>
-                            <div class="detail-value">@eventData.Organizer.PhoneNumber</div>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="error-message">
-                            <p>❌ Данные организатора не найдены</p>
-                            <p><small>OrganizerId: @eventData.OrganizerId</small></p>
-                        </div>
                     }
                 </div>
 
-                <!-- Информация о мероприятии -->
                 <div class="details-section">
                     <h5 class="section-title">📅 Информация о мероприятии</h5>
 
@@ -103,45 +85,66 @@
                 </div>
             </div>
 
-            <!-- Список участников -->
-            <div class="participants-section">
-                <h5 class="section-title">👥 Участники (@(eventData.Participants?.Count ?? 0))</h5>
+            @if (canViewParticipants)
+            {
+                <div class="participants-section">
+                    <h5 class="section-title">👥 Участники (@eventData.Participants.Count)</h5>
 
-                @if (eventData.Participants != null && eventData.Participants.Any())
-                {
-                    <div class="participants-table">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>ФИО</th>
-                                    <th>Email</th>
-                                    <th>Телефон</th>
-                                    <th>Дата регистрации</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var participant in eventData.Participants)
-                                {
+                    @if (eventData.Participants.Any())
+                    {
+                        <div class="participants-table">
+                            <table>
+                                <thead>
                                     <tr>
-                                        <td>@participant.FullName</td>
-                                        <td>@participant.Email</td>
-                                        <td>@participant.PhoneNumber</td>
-                                        <td>@participant.RegisteredAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                        <th>ФИО</th>
+                                        <th>Email</th>
+                                        <th>Телефон</th>
+                                        <th>Дата регистрации</th>
                                     </tr>
-                                }
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    @foreach (var participant in eventData.Participants)
+                                    {
+                                        <tr>
+                                            <td>@participant.FullName</td>
+                                            <td>@participant.Email</td>
+                                            <td>@participant.PhoneNumber</td>
+                                            <td>@participant.RegisteredAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="empty-participants">Пока нет зарегистрированных участников</div>
+                    }
+                </div>
+            }
+
+            <div class="participants-section">
+                <h5 class="section-title">💬 Отзывы</h5>
+
+                @if (eventData.Reviews.Any())
+                {
+                    <div class="reviews-list">
+                        @foreach (var review in eventData.Reviews)
+                        {
+                            <div class="review-card">
+                                <div><strong>@review.UserName</strong> — @review.Rating/5</div>
+                                <div>@review.Text</div>
+                                <small>@review.CreatedAt.ToString("dd.MM.yyyy HH:mm")</small>
+                            </div>
+                        }
                     </div>
                 }
                 else
                 {
-                    <div class="empty-participants">
-                        Пока нет зарегистрированных участников
-                    </div>
+                    <div class="empty-participants">Пока нет отзывов</div>
                 }
             </div>
 
-            <!-- Кнопка назад -->
             <div class="actions-section">
                 <a href="/events" class="btn-back">← Назад к мероприятиям</a>
             </div>
@@ -149,13 +152,12 @@
     }
 </div>
 
-
-
 @code {
     [Parameter] public int Id { get; set; }
 
     private EventData? eventData;
     private bool isLoading = true;
+    private bool canViewParticipants;
 
     private class EventData
     {
@@ -167,18 +169,16 @@
         public int MaxParticipants { get; set; }
         public decimal Price { get; set; }
         public DateTime CreatedAt { get; set; }
-        public EventModerationStatus ModerationStatus { get; set; }
         public string OrganizerId { get; set; } = string.Empty;
 
         public OrganizerData? Organizer { get; set; }
         public List<ParticipantData> Participants { get; set; } = new();
+        public List<ReviewData> Reviews { get; set; } = new();
     }
 
     private class OrganizerData
     {
         public string FullName { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
-        public string PhoneNumber { get; set; } = string.Empty;
     }
 
     private class ParticipantData
@@ -189,6 +189,14 @@
         public DateTime RegisteredAt { get; set; }
     }
 
+    private class ReviewData
+    {
+        public string UserName { get; set; } = string.Empty;
+        public int Rating { get; set; }
+        public string Text { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         await LoadEvent();
@@ -197,13 +205,17 @@
     private async Task LoadEvent()
     {
         isLoading = true;
+
         try
         {
-            Console.WriteLine($"Загрузка мероприятия с ID: {Id}");
-
             await using var context = await DbContextFactory.CreateDbContextAsync();
 
-            var query = await context.Events
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+            var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var isAdmin = user.IsInRole("Admin");
+
+            eventData = await context.Events
                 .Where(x => x.Id == Id)
                 .Select(x => new EventData
                 {
@@ -215,43 +227,41 @@
                     MaxParticipants = x.MaxParticipants,
                     Price = x.Price,
                     CreatedAt = x.CreatedAt,
-                    ModerationStatus = x.ModerationStatus,
                     OrganizerId = x.OrganizerId,
-                    Organizer = x.Organizer != null ? new OrganizerData
-                    {
-                        FullName = x.Organizer.FirstName + " " + x.Organizer.LastName,
-                        Email = x.Organizer.Email ?? "",
-                        PhoneNumber = x.Organizer.PhoneNumber ?? ""
-                    } : null,
+                    Organizer = x.Organizer != null
+                        ? new OrganizerData
+                        {
+                            FullName = ((x.Organizer.FirstName ?? "") + " " + (x.Organizer.LastName ?? "")).Trim()
+                        }
+                        : null,
                     Participants = x.Participants.Select(p => new ParticipantData
                     {
                         FullName = p.FullName,
                         Email = p.Email,
                         PhoneNumber = p.PhoneNumber,
                         RegisteredAt = p.RegisteredAt
-                    }).ToList()
+                    }).ToList(),
+                    Reviews = x.Reviews
+                        .Where(r => r.ModerationStatus == ReviewModerationStatus.Approved)
+                        .OrderByDescending(r => r.CreatedAt)
+                        .Select(r => new ReviewData
+                        {
+                            UserName = r.User != null
+                                ? (((r.User.FirstName ?? "") + " " + (r.User.LastName ?? "")).Trim())
+                                : "Пользователь",
+                            Rating = r.Rating,
+                            Text = r.Text,
+                            CreatedAt = r.CreatedAt
+                        }).ToList()
                 })
                 .AsNoTracking()
                 .AsSplitQuery()
                 .FirstOrDefaultAsync();
 
-            eventData = query;
-
-            if (eventData == null)
+            if (eventData != null)
             {
-                Console.WriteLine($"Мероприятие с ID {Id} не найдено");
+                canViewParticipants = isAdmin || userId == eventData.OrganizerId;
             }
-            else
-            {
-                Console.WriteLine($"Мероприятие загружено: {eventData.Title}");
-                Console.WriteLine($"Описание: {eventData.Description}");
-                Console.WriteLine($"Участников: {eventData.Participants.Count}");
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Ошибка загрузки мероприятия: {ex.Message}");
-            Console.WriteLine($"StackTrace: {ex.StackTrace}");
         }
         finally
         {

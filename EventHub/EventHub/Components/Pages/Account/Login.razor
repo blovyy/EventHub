@@ -14,7 +14,7 @@
 
 <div class="login-container">
     <div class="login-header">
-        <h1> EventHub</h1>
+        <h1>EventHub</h1>
         <p>Войдите в свой аккаунт</p>
     </div>
 
@@ -133,11 +133,14 @@
             if (user == null)
             {
                 errorMessage = "Неверный email или пароль.";
-                isProcessing = false;
                 return;
             }
 
-            var result = await SignInManager.PasswordSignInAsync(user.UserName, Input.Password, Input.RememberMe, lockoutOnFailure: false);
+            var result = await SignInManager.PasswordSignInAsync(
+                user.UserName,
+                Input.Password,
+                Input.RememberMe,
+                lockoutOnFailure: false);
 
             if (result.Succeeded)
             {
@@ -145,23 +148,28 @@
 
                 successMessage = "Вход выполнен успешно!";
                 showLoginForm = false;
-                isProcessing = false;
 
                 StateHasChanged();
 
                 await Task.Delay(2000);
-                NavigationManager.NavigateTo(ReturnUrl ?? "/", forceLoad: false);
+
+                NavigationManager.NavigateTo(ReturnUrl ?? "/", forceLoad: true);
             }
             else
             {
                 errorMessage = "Неверный email или пароль.";
-                isProcessing = false;
             }
+        }
+        catch (Microsoft.AspNetCore.Components.NavigationException)
+        {
         }
         catch (Exception ex)
         {
             errorMessage = $"Ошибка при входе: {ex.Message}";
             Logger.LogError(ex, "Ошибка входа для пользователя {Email}", Input.Email);
+        }
+        finally
+        {
             isProcessing = false;
         }
     }

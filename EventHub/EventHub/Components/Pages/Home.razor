@@ -1,82 +1,139 @@
 ﻿@page "/"
-
-
+@rendermode InteractiveServer
+@implements IDisposable
+<link href="css/profile.css" rel="stylesheet" />
 <PageTitle>Главная - EventHub</PageTitle>
 
-<!-- ГЕРОЙ-СЕКЦИЯ (шапка) -->
 <section class="hero">
     <div class="container">
-        <div class="hero-content">
-            <h1 class="animate-fade-in">
-                Организуйте мероприятия
-                <span class="gradient-text">легко и красиво</span>
-            </h1>
-            <p class="hero-subtitle animate-fade-in-delay">
-                Создавайте события, управляйте участниками, продавайте билеты
-                и получайте обратную связь в одном месте
-            </p>
+        <div class="hero-grid">
+            <div class="hero-content">
+                <h1 class="animate-fade-in">
+                    Организуйте образовательные мероприятия
+                    <span class="gradient-text">легко и красиво</span>
+                </h1>
 
-            <div class="hero-buttons animate-fade-in-delay-3">
-                <a href="/create" class="btn btn-primary btn-large">
-                    ✨ Создать мероприятие
-                </a>
-                <a href="/events" class="btn btn-outline btn-large">
-                    📋 Посмотреть все
-                </a>
+                <p class="hero-subtitle animate-fade-in-delay">
+                    Создавайте конференции, лекции, мастер-классы, вебинары и учебные встречи.
+                    Управляйте участниками и собирайте отзывы в одном месте.
+                </p>
+
+                <div class="hero-buttons animate-fade-in-delay-3">
+                    <a href="/create" class="btn btn-primary btn-large">
+                        ✨ Создать мероприятие
+                    </a>
+                    <a href="/events" class="btn btn-outline btn-large">
+                        📋 Посмотреть все
+                    </a>
+                </div>
+            </div>
+
+            <div class="slider-card animate-fade-in-delay-2">
+                <div class="slider-wrapper">
+                    <img src="@slides[currentSlide].ImageUrl"
+                         alt="@slides[currentSlide].Title"
+                         class="slider-image" />
+
+                    <div class="slider-overlay">
+                        <div class="slider-caption">
+                            <h3>@slides[currentSlide].Title</h3>
+                            <p>@slides[currentSlide].Description</p>
+                        </div>
+                    </div>
+
+                    <button class="slider-nav prev" @onclick="PrevSlide">❮</button>
+                    <button class="slider-nav next" @onclick="NextSlide">❯</button>
+                </div>
+
+                <div class="slider-dots">
+                    @for (int i = 0; i < slides.Count; i++)
+                    {
+                        var index = i;
+                        <button class="dot @(currentSlide == i ? "active" : "")"
+                                @onclick="() => GoToSlide(index)"></button>
+                    }
+                </div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- СЕКЦИЯ "КАК ЭТО РАБОТАЕТ" -->
 <section class="how-it-works">
     <div class="container">
         <div class="section-header">
             <span class="section-badge">Простой процесс</span>
             <h2>Как организовать мероприятие</h2>
-            <p class="section-description">Всего 4 шага до идеального события</p>
+            <p class="section-description">Всего 4 шага до успешного образовательного события</p>
         </div>
 
         <div class="steps-grid">
-            <div class="step-card animate-on-scroll">
+            <div class="step-card">
                 <div class="step-number">1</div>
                 <h3>Создайте событие</h3>
-                <p>Заполните название, дату, описание и загрузите обложку</p>
+                <p>Укажите название, дату, место проведения и описание мероприятия</p>
                 <div class="step-time">~ 2 минуты</div>
             </div>
 
-            <div class="step-card animate-on-scroll">
+            <div class="step-card">
                 <div class="step-number">2</div>
-                <h3>Настройте билеты</h3>
-                <p>Выберите типы билетов, цены и добавьте промокоды</p>
-                <div class="step-time">~ 3 минуты</div>
+                <h3>Отправьте на модерацию</h3>
+                <p>После создания мероприятие проходит проверку и становится доступным участникам</p>
+                <div class="step-time">Автоматически</div>
             </div>
 
-            <div class="step-card animate-on-scroll">
+            <div class="step-card">
                 <div class="step-number">3</div>
-                <h3>Пригласите гостей</h3>
-                <p>Отправьте ссылку, запустите рекламу или продавайте билеты</p>
+                <h3>Соберите участников</h3>
+                <p>Пользователи записываются на лекции, семинары и мастер-классы через платформу</p>
                 <div class="step-time">~ 1 минута</div>
             </div>
 
-            <div class="step-card animate-on-scroll">
+            <div class="step-card">
                 <div class="step-number">4</div>
-                <h3>Проведите и анализируйте</h3>
-                <p>Отмечайте пришедших, собирайте отзывы и смотрите статистику</p>
-                <div class="step-time">В реальном времени</div>
+                <h3>Получите отзывы</h3>
+                <p>После проведения участники оставляют отзывы, а вы анализируете результат</p>
+                <div class="step-time">После события</div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- СЕКЦИЯ ПРИЗЫВА К ДЕЙСТВИЮ (CTA) -->
+<section class="features">
+    <div class="container">
+        <div class="section-header">
+            <span class="section-badge">Возможности платформы</span>
+            <h2>Почему удобно использовать EventHub</h2>
+        </div>
+
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">🎓</div>
+                <h3>Для обучения</h3>
+                <p>Подходит для курсов, вебинаров, лекций, конференций и мастер-классов</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">👥</div>
+                <h3>Управление участниками</h3>
+                <p>Смотрите список записавшихся и отслеживайте посещаемость мероприятий</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">💬</div>
+                <h3>Отзывы и модерация</h3>
+                <p>Собирайте отзывы после мероприятия и публикуйте только проверенные</p>
+            </div>
+        </div>
+    </div>
+</section>
+
 <section class="cta">
     <div class="container">
-        <h2 class="animate-fade-in">Готовы организовать мероприятие?</h2>
-        <p class="cta-text animate-fade-in-delay">
-            Создайте своё первое событие бесплатно прямо сейчас
+        <h2>Готовы организовать мероприятие?</h2>
+        <p class="cta-text">
+            Создайте своё первое образовательное событие прямо сейчас
         </p>
-        <div class="cta-buttons animate-fade-in-delay-2">
+        <div class="cta-buttons">
             <a href="/create" class="btn btn-primary btn-large">
                 ✨ Создать мероприятие
             </a>
@@ -86,3 +143,69 @@
         </div>
     </div>
 </section>
+
+@code {
+    private int currentSlide = 0;
+    private System.Threading.Timer? timer;
+
+    private List<SlideItem> slides = new()
+    {
+        new SlideItem
+        {
+            Title = "Лекции и образовательные встречи",
+            Description = "Создавайте современные учебные события для студентов и слушателей",
+            ImageUrl = "/images/slider/slide-1.jpg"
+        },
+        new SlideItem
+        {
+            Title = "Семинары и мастер-классы",
+            Description = "Показывайте расписание, собирайте участников и получайте отзывы",
+            ImageUrl = "/images/slider/slide-2.jpg"
+        },
+        new SlideItem
+        {
+            Title = "Конференции и вебинары",
+            Description = "Организуйте как очные, так и онлайн-мероприятия в одном сервисе",
+            ImageUrl = "/images/slider/slide-3.jpg"
+        }
+    };
+
+    protected override void OnInitialized()
+    {
+        timer = new System.Threading.Timer(_ =>
+        {
+            InvokeAsync(() =>
+            {
+                currentSlide = (currentSlide + 1) % slides.Count;
+                StateHasChanged();
+            });
+        }, null, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(4));
+    }
+
+    private void NextSlide()
+    {
+        currentSlide = (currentSlide + 1) % slides.Count;
+    }
+
+    private void PrevSlide()
+    {
+        currentSlide = (currentSlide - 1 + slides.Count) % slides.Count;
+    }
+
+    private void GoToSlide(int index)
+    {
+        currentSlide = index;
+    }
+
+    public void Dispose()
+    {
+        timer?.Dispose();
+    }
+
+    private class SlideItem
+    {
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string ImageUrl { get; set; } = string.Empty;
+    }
+}

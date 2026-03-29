@@ -1,9 +1,7 @@
 ﻿@page "/profile/created"
-@using EventHub.Data
 @using EventHub.Data.Models
 @using EventHub.Services.Interfaces
 @using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Identity
 @using System.Security.Claims
 @attribute [Authorize]
 
@@ -17,10 +15,14 @@
         <h1 class="page-title">📋 Мои созданные мероприятия</h1>
     </div>
 
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="info-box">@message</div>
+    }
+
     @if (isLoading)
     {
         <div class="loading-spinner">
-            <div class="spinner"></div>
             <p>Загрузка мероприятий...</p>
         </div>
     }
@@ -39,19 +41,20 @@
                 <div class="event-card" @onclick="() => GoToEvent(ev.Id)">
                     <div class="event-header">
                         <h3 class="event-title">@ev.Title</h3>
-                        <span class="event-status status-@ev.Status.ToString().ToLower()">
-                            @GetStatusText(ev.Status)
-                        </span>
+                        <span class="event-status">@GetStatusText(ev.Status)</span>
                     </div>
+
                     <div class="event-body">
                         <p class="event-description">@ev.Description</p>
                         <div class="event-details">
-                            <span class="event-detail">📅 @ev.StartDate.ToString("dd.MM.yyyy HH:mm")</span>
-                            <span class="event-detail">📍 @ev.Location</span>
-                            <span class="event-detail">👥 @(ev.Participants?.Count ?? 0)/@ev.MaxParticipants</span>
-                            <span class="event-detail">💰 @(ev.Price > 0 ? $"{ev.Price} ₽" : "Бесплатно")</span>
+                            <span>📅 @ev.StartDate.ToString("dd.MM.yyyy HH:mm")</span>
+                            <span>📍 @ev.Location</span>
+                            <span>👥 @(ev.Participants?.Count ?? 0)/@ev.MaxParticipants</span>
+                            <span>💰 @(ev.Price > 0 ? $"{ev.Price} ₽" : "Бесплатно")</span>
+                            <span>🛡️ @GetModerationText(ev.ModerationStatus)</span>
                         </div>
                     </div>
+
                     <div class="event-footer">
                         <button class="btn-edit" @onclick="() => EditEvent(ev.Id)" @onclick:stopPropagation="true">✏️ Редактировать</button>
                         <button class="btn-delete" @onclick="() => DeleteEvent(ev.Id)" @onclick:stopPropagation="true">🗑️ Удалить</button>
@@ -65,6 +68,7 @@
 @code {
     private List<Event>? createdEvents;
     private bool isLoading = true;
+    private string? message;
 
     protected override async Task OnInitializedAsync()
     {
@@ -74,12 +78,13 @@
     private async Task LoadData()
     {
         isLoading = true;
+
         try
         {
             var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
             var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-            if (!string.IsNullOrEmpty(userId))
+            if (!string.IsNullOrWhiteSpace(userId))
             {
                 createdEvents = await EventService.GetEventsByOrganizerAsync(userId);
             }
@@ -90,42 +95,34 @@
         }
     }
 
-    private string GetStatusText(EventStatus status)
+    private string GetStatusText(EventStatus status) => status switch
     {
-        return status switch
-        {
-            EventStatus.Draft => "Черновик",
-            EventStatus.Published => "Опубликовано",
-            EventStatus.Cancelled => "Отменено",
-            EventStatus.Completed => "Завершено",
-            _ => status.ToString()
-        };
-    }
+        EventStatus.Draft => "Черновик",
+        EventStatus.Published => "Опубликовано",
+        EventStatus.Cancelled => "Отменено",
+        EventStatus.Completed => "Завершено",
+        _ => status.ToString()
+    };
 
-    private void GoBack()
+    private string GetModerationText(EventModerationStatus status) => status switch
     {
-        NavigationManager.NavigateTo("/profile");
-    }
+        EventModerationStatus.Pending => "На модерации",
+        EventModerationStatus.Approved => "Одобрено",
+        EventModerationStatus.Rejected => "Отклонено",
+        _ => status.ToString()
+    };
 
-    private void GoToCreate()
-    {
-        NavigationManager.NavigateTo("/create");
-    }
-
-    private void GoToEvent(int id)
-    {
-        NavigationManager.NavigateTo($"/event/{id}");
-    }
-
-    private void EditEvent(int id)
-    {
-        NavigationManager.NavigateTo($"/edit/{id}");
-    }
+    private void GoBack() => NavigationManager.NavigateTo("/profile");
+    private void GoToCreate() => NavigationManager.NavigateTo("/create");
+    private void GoToEvent(int id) => NavigationManager.NavigateTo($"/event/{id}");
+    private void EditEvent(int id) => NavigationManager.NavigateTo($"/edit/{id}");
 
     private async Task DeleteEvent(int id)
     {
-        if (await EventService.DeleteEventAsync(id))
+        var result = await EventService.DeleteEventAsync(id);
+        if (result)
         {
+            message = "Мероприятие удалено.";
             await LoadData();
         }
     }

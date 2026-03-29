@@ -1,83 +1,172 @@
 ﻿@page "/events"
+@using System.Security.Claims
 @using EventHub.Data
 @using EventHub.Data.Models
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.EntityFrameworkCore
 
-@inject IDbContextFactory<ApplicationDbContext> DbContextFactory
+@rendermode InteractiveServer
+
+@inject ApplicationDbContext DbContext
 @inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
-<div class="events-page">
-    <div class="container">
-        <div class="page-header">
-            <h1 class="page-title">📋 Мероприятия</h1>
-            <p class="page-description">Только одобренные администратором мероприятия</p>
+<PageTitle>Мероприятия | EventHub</PageTitle>
+
+<div class="catalog-container">
+    <div class="page-header">
+        <h1 class="catalog-title">Все мероприятия</h1>
+        <p class="page-description">
+            Выберите интересующее образовательное мероприятие и запишитесь на него
+        </p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(infoMessage))
+    {
+        <div class="success-message">
+            ✅ @infoMessage
         </div>
+    }
 
-        @if (isLoading)
-        {
-            <div class="loading-spinner">Загрузка...</div>
-        }
-        else if (approvedEvents == null || !approvedEvents.Any())
-        {
-            <div class="empty-state">
-                <p>📭 Нет одобренных мероприятий</p>
-                <a href="/create" class="btn-primary">➕ Создать мероприятие</a>
-            </div>
-        }
-        else
-        {
-            <div class="events-grid">
-                @foreach (var ev in approvedEvents)
-                {
-                    <div class="event-card" @onclick="() => GoToEvent(ev.Id)">
-                        <div class="event-header">
-                            <h3 class="event-title">@ev.Title</h3>
-                            <span class="event-date">@ev.StartDate.ToString("dd.MM.yyyy")</span>
-                        </div>
-                        <div class="event-body">
-                            <p class="event-description">@ev.Description</p>
-                            <div class="event-details">
-                                <span>📍 @ev.Location</span>
-                                <span>👥 @ev.MaxParticipants мест</span>
-                                <span>💰 @(ev.Price > 0 ? $"{ev.Price} ₽" : "Бесплатно")</span>
-                            </div>
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="error-message">
+            ❌ @errorMessage
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>Загрузка мероприятий...</p>
+        </div>
+    }
+    else if (events == null || !events.Any())
+    {
+        <div class="no-courses">
+            <p>📭 Пока нет одобренных мероприятий</p>
+            <a href="/create" class="btn btn-primary">Создать мероприятие</a>
+        </div>
+    }
+    else
+    {
+        <div class="events-grid">
+            @foreach (var ev in events)
+            {
+                var isRegistered = registeredEventIds.Contains(ev.Id);
+
+                <div class="event-card" @onclick="() => GoToEvent(ev.Id)">
+                    <div class="event-header">
+                        <h3 class="event-title">@ev.Title</h3>
+                        <span class="event-status status-approved">Одобрено</span>
+                    </div>
+
+                    <div class="event-body">
+                        <p class="event-description">@ev.Description</p>
+
+                        <div class="event-details">
+                            <span class="detail-item">📅 @ev.StartDate.ToString("dd.MM.yyyy HH:mm")</span>
+                            <span class="detail-item">📍 @ev.Location</span>
+                            <span class="detail-item">👥 @ev.ParticipantCount / @ev.MaxParticipants</span>
+                            <span class="detail-item">🆓 Бесплатно</span>
                         </div>
                     </div>
-                }
-            </div>
-        }
-    </div>
+
+                    <div class="event-footer">
+                        @if (isRegistered)
+                        {
+                            <button class="btn-registered" @onclick:stopPropagation="true">
+                                Вы записаны
+                            </button>
+                        }
+                        else
+                        {
+                            <button class="btn-register"
+                                    @onclick="() => RegisterToEvent(ev.Id)"
+                                    @onclick:stopPropagation="true"
+                                    disabled="@isSubmitting">
+                                @(isSubmitting ? "Подождите..." : "Записаться")
+                            </button>
+                        }
+
+                        <button class="btn-view"
+                                @onclick="() => GoToEvent(ev.Id)"
+                                @onclick:stopPropagation="true">
+                            Подробнее
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
 </div>
 
-
-
- 
-
 @code {
-    private List<Event>? approvedEvents;
+    private List<EventCardModel> events = new();
+    private HashSet<int> registeredEventIds = new();
+    private string? currentUserId;
     private bool isLoading = true;
+    private bool isSubmitting = false;
+    private string? infoMessage;
+    private string? errorMessage;
+
+    private sealed class EventCardModel
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public DateTime StartDate { get; set; }
+        public string Location { get; set; } = string.Empty;
+        public int MaxParticipants { get; set; }
+        public int ParticipantCount { get; set; }
+    }
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadApprovedEvents();
+        await LoadEvents();
     }
 
-    private async Task LoadApprovedEvents()
+    private async Task LoadEvents()
     {
         isLoading = true;
+        infoMessage = null;
+        errorMessage = null;
+
         try
         {
-            await using var context = await DbContextFactory.CreateDbContextAsync();
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+            currentUserId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-            // 👇 ПОКАЗЫВАЕМ ТОЛЬКО ОДОБРЕННЫЕ МЕРОПРИЯТИЯ
-            approvedEvents = await context.Events
+            events = await DbContext.Events
                 .Where(e => e.ModerationStatus == EventModerationStatus.Approved)
                 .OrderBy(e => e.StartDate)
+                .Select(e => new EventCardModel
+                {
+                    Id = e.Id,
+                    Title = e.Title,
+                    Description = e.Description,
+                    StartDate = e.StartDate,
+                    Location = e.Location,
+                    MaxParticipants = e.MaxParticipants,
+                    ParticipantCount = e.Participants.Count()
+                })
                 .ToListAsync();
+
+            registeredEventIds.Clear();
+
+            if (!string.IsNullOrWhiteSpace(currentUserId))
+            {
+                registeredEventIds = await DbContext.Participants
+                    .Where(p => p.UserId == currentUserId)
+                    .Select(p => p.EventId)
+                    .ToHashSetAsync();
+            }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Ошибка загрузки: {ex.Message}");
+            errorMessage = $"Ошибка загрузки мероприятий: {ex.Message}";
         }
         finally
         {
@@ -88,5 +177,91 @@
     private void GoToEvent(int id)
     {
         NavigationManager.NavigateTo($"/event/{id}");
+    }
+
+    private async Task RegisterToEvent(int eventId)
+    {
+        if (isSubmitting)
+            return;
+
+        infoMessage = null;
+        errorMessage = null;
+
+        try
+        {
+            isSubmitting = true;
+
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+
+            if (!(user.Identity?.IsAuthenticated ?? false))
+            {
+                NavigationManager.NavigateTo("/Account/Login");
+                return;
+            }
+
+            var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                errorMessage = "Не удалось определить пользователя.";
+                return;
+            }
+
+            var eventItem = await DbContext.Events
+                .Include(e => e.Participants)
+                .FirstOrDefaultAsync(e => e.Id == eventId);
+
+            if (eventItem == null)
+            {
+                errorMessage = "Мероприятие не найдено.";
+                return;
+            }
+
+            if (eventItem.ModerationStatus != EventModerationStatus.Approved)
+            {
+                errorMessage = "Запись на это мероприятие недоступна.";
+                return;
+            }
+
+            var alreadyRegistered = await DbContext.Participants
+                .AnyAsync(p => p.EventId == eventId && p.UserId == userId);
+
+            if (alreadyRegistered)
+            {
+                errorMessage = "Вы уже записаны на это мероприятие.";
+                return;
+            }
+
+            var participantsCount = await DbContext.Participants
+                .CountAsync(p => p.EventId == eventId);
+
+            if (participantsCount >= eventItem.MaxParticipants)
+            {
+                errorMessage = "Свободных мест больше нет.";
+                return;
+            }
+
+            var participant = new Participant
+            {
+                UserId = userId,
+                EventId = eventId,
+                RegisteredAt = DateTime.UtcNow,
+                IsCheckedIn = false
+            };
+
+            DbContext.Participants.Add(participant);
+            await DbContext.SaveChangesAsync();
+
+            infoMessage = "Вы успешно записались на мероприятие.";
+            await LoadEvents();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Не удалось записаться на мероприятие: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
     }
 }

@@ -236,17 +236,10 @@ namespace EventHub.Migrations
                     b.Property<DateTime>("RegisteredAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("TicketId")
-                        .HasColumnType("int");
-
                     b.Property<string>("UserId")
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("TicketId")
-                        .IsUnique()
-                        .HasFilter("[TicketId] IS NOT NULL");
 
                     b.HasIndex("UserId");
 
@@ -255,7 +248,7 @@ namespace EventHub.Migrations
                     b.ToTable("Participants");
                 });
 
-            modelBuilder.Entity("EventHub.Data.Models.Ticket", b =>
+            modelBuilder.Entity("EventHub.Data.Models.Review", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -263,53 +256,38 @@ namespace EventHub.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("EventId")
                         .HasColumnType("int");
 
-                    b.Property<bool>("IsPaid")
-                        .HasColumnType("bit");
+                    b.Property<DateTime?>("ModeratedAt")
+                        .HasColumnType("datetime2");
 
-                    b.Property<bool>("IsUsed")
-                        .HasColumnType("bit");
+                    b.Property<int>("ModerationStatus")
+                        .HasColumnType("int");
 
-                    b.Property<string>("OwnerId")
+                    b.Property<int>("Rating")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
-
-                    b.Property<decimal>("Price")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<DateTime>("PurchaseDate")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("TicketNumber")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTime?>("UsedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("ValidFrom")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("ValidTo")
-                        .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EventId");
+                    b.HasIndex("UserId");
 
-                    b.HasIndex("OwnerId");
-
-                    b.HasIndex("TicketNumber")
+                    b.HasIndex("EventId", "UserId")
                         .IsUnique();
 
-                    b.ToTable("Tickets");
+                    b.ToTable("Reviews");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -476,11 +454,6 @@ namespace EventHub.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("EventHub.Data.Models.Ticket", "Ticket")
-                        .WithOne()
-                        .HasForeignKey("EventHub.Data.Models.Participant", "TicketId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("EventHub.Data.ApplicationUser", "User")
                         .WithMany("Participations")
                         .HasForeignKey("UserId")
@@ -488,27 +461,26 @@ namespace EventHub.Migrations
 
                     b.Navigation("Event");
 
-                    b.Navigation("Ticket");
-
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("EventHub.Data.Models.Ticket", b =>
+            modelBuilder.Entity("EventHub.Data.Models.Review", b =>
                 {
                     b.HasOne("EventHub.Data.Models.Event", "Event")
-                        .WithMany("Tickets")
+                        .WithMany("Reviews")
                         .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EventHub.Data.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("EventHub.Data.ApplicationUser", "Owner")
-                        .WithMany("PurchasedTickets")
-                        .HasForeignKey("OwnerId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.Navigation("Event");
 
-                    b.Navigation("Owner");
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -567,8 +539,6 @@ namespace EventHub.Migrations
                     b.Navigation("CreatedEvents");
 
                     b.Navigation("Participations");
-
-                    b.Navigation("PurchasedTickets");
                 });
 
             modelBuilder.Entity("EventHub.Data.Models.Category", b =>
@@ -580,7 +550,7 @@ namespace EventHub.Migrations
                 {
                     b.Navigation("Participants");
 
-                    b.Navigation("Tickets");
+                    b.Navigation("Reviews");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,6 +1,5 @@
 ﻿@namespace EventHub.Components.Pages.Profile
 @using EventHub.Data.Models
-@using EventHub.Data
 
 @if (Events != null && Events.Any())
 {
@@ -14,7 +13,11 @@
                     <span class="event-status status-@ev.Status.ToString().ToLower()">
                         @GetStatusText(ev.Status)
                     </span>
+                    <span class="moderation-status moderation-@ev.ModerationStatus.ToString().ToLower()">
+                        @GetModerationText(ev.ModerationStatus)
+                    </span>
                 </div>
+
                 <div class="event-actions">
                     <button class="btn-icon" @onclick="() => OnEdit.InvokeAsync(ev.Id)" title="Редактировать">✏️</button>
                     <button class="btn-icon" @onclick="() => OnDelete.InvokeAsync(ev.Id)" title="Удалить">🗑️</button>
@@ -45,15 +48,20 @@ else
     [Parameter] public EventCallback<int> OnDelete { get; set; }
     [Parameter] public EventCallback<int> OnView { get; set; }
 
-    private string GetStatusText(EventStatus status)
+    private string GetStatusText(EventStatus status) => status switch
     {
-        return status switch
-        {
-            EventStatus.Draft => "Черновик",
-            EventStatus.Published => "Опубликовано",
-            EventStatus.Cancelled => "Отменено",
-            EventStatus.Completed => "Завершено",
-            _ => status.ToString()
-        };
-    }
+        EventStatus.Draft => "Черновик",
+        EventStatus.Published => "Опубликовано",
+        EventStatus.Cancelled => "Отменено",
+        EventStatus.Completed => "Завершено",
+        _ => status.ToString()
+    };
+
+    private string GetModerationText(EventModerationStatus status) => status switch
+    {
+        EventModerationStatus.Pending => "На модерации",
+        EventModerationStatus.Approved => "Одобрено",
+        EventModerationStatus.Rejected => "Отклонено",
+        _ => status.ToString()
+    };
 }

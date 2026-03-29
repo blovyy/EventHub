@@ -10,10 +10,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         : base(options)
     {
     }
-
+    public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Event> Events { get; set; }
     public DbSet<Participant> Participants { get; set; }
-    public DbSet<Ticket> Tickets { get; set; }
+   
     public DbSet<Category> Categories { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -41,12 +41,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(p => p.EventId)
             .OnDelete(DeleteBehavior.Restrict); // 👈 ИЗМЕНЕНО: было Cascade, стало Restrict
 
-        // Participant -> Ticket
-        builder.Entity<Participant>()
-            .HasOne(p => p.Ticket)
-            .WithOne()
-            .HasForeignKey<Participant>(p => p.TicketId)
-            .OnDelete(DeleteBehavior.Restrict); // 👈 ИЗМЕНЕНО: было SetNull, стало Restrict
+       
 
         // Participant -> User
         builder.Entity<Participant>()
@@ -55,19 +50,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(p => p.UserId)
             .OnDelete(DeleteBehavior.Restrict); // 👈 ИЗМЕНЕНО: было SetNull, стало Restrict
 
-        // Ticket -> Event
-        builder.Entity<Ticket>()
-            .HasOne(t => t.Event)
-            .WithMany(e => e.Tickets)
-            .HasForeignKey(t => t.EventId)
-            .OnDelete(DeleteBehavior.Restrict); // 👈 ИЗМЕНЕНО: было Cascade, стало Restrict
-
-        // Ticket -> Owner (User)
-        builder.Entity<Ticket>()
-            .HasOne(t => t.Owner)
-            .WithMany(u => u.PurchasedTickets)
-            .HasForeignKey(t => t.OwnerId)
-            .OnDelete(DeleteBehavior.Restrict); // 👈 ИЗМЕНЕНО: было SetNull, стало Restrict
+        
 
         // Индексы
         builder.Entity<Event>()
@@ -76,11 +59,25 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<Event>()
             .HasIndex(e => e.Status);
 
-        builder.Entity<Ticket>()
-            .HasIndex(t => t.TicketNumber)
-            .IsUnique();
+      
 
         builder.Entity<Participant>()
             .HasIndex(p => new { p.EventId, p.UserId });
+
+        builder.Entity<Review>()
+             .HasOne(r => r.Event)
+             .WithMany(e => e.Reviews)
+             .HasForeignKey(r => r.EventId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<Review>()
+            .HasOne(r => r.User)
+            .WithMany()
+            .HasForeignKey(r => r.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<Review>()
+            .HasIndex(r => new { r.EventId, r.UserId })
+            .IsUnique();
     }
 }

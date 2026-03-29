@@ -1,6 +1,8 @@
 ﻿@namespace EventHub.Components.Pages.Profile
 @using EventHub.Data
 @using EventHub.Data.Models
+@using System.ComponentModel.DataAnnotations
+
 @if (IsVisible)
 {
     <div class="modal">
@@ -9,15 +11,18 @@
 
             <EditForm Model="editModel" OnValidSubmit="SaveProfile">
                 <DataAnnotationsValidator />
+                <ValidationSummary />
 
                 <div class="form-group">
                     <label>Имя</label>
                     <InputText @bind-Value="editModel.FirstName" class="input-field" />
+                    <ValidationMessage For="@(() => editModel.FirstName)" />
                 </div>
 
                 <div class="form-group">
                     <label>Фамилия</label>
                     <InputText @bind-Value="editModel.LastName" class="input-field" />
+                    <ValidationMessage For="@(() => editModel.LastName)" />
                 </div>
 
                 <div class="form-group">
@@ -44,32 +49,39 @@
 
     protected override void OnParametersSet()
     {
-        if (User != null)
+        if (User is null)
+            return;
+
+        editModel = new EditModel
         {
-            editModel = new EditModel
-            {
-                FirstName = User.FirstName,
-                LastName = User.LastName,
-                DateOfBirth = User.DateOfBirth
-            };
-        }
+            FirstName = User.FirstName,
+            LastName = User.LastName,
+            DateOfBirth = User.DateOfBirth
+        };
     }
 
     private async Task SaveProfile()
     {
-        if (User != null)
-        {
-            User.FirstName = editModel.FirstName;
-            User.LastName = editModel.LastName;
-            User.DateOfBirth = editModel.DateOfBirth;
-            await OnSave.InvokeAsync(User);
-        }
+        if (User is null)
+            return;
+
+        User.FirstName = editModel.FirstName?.Trim();
+        User.LastName = editModel.LastName?.Trim();
+        User.DateOfBirth = editModel.DateOfBirth;
+
+        await OnSave.InvokeAsync(User);
     }
 
     private class EditModel
     {
+        [Required(ErrorMessage = "Введите имя")]
+        [StringLength(100)]
         public string? FirstName { get; set; }
+
+        [Required(ErrorMessage = "Введите фамилию")]
+        [StringLength(100)]
         public string? LastName { get; set; }
+
         public DateTime? DateOfBirth { get; set; }
     }
 }

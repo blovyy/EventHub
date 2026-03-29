@@ -1,10 +1,11 @@
 ﻿@page "/edit/{id:int}"
+@rendermode InteractiveServer
 @using EventHub.Data.Models
 @using EventHub.Services.Interfaces
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Identity
-@using EventHub.Data
+@using System.ComponentModel.DataAnnotations
 @attribute [Authorize]
 
 @inject IEventService EventService
@@ -12,75 +13,207 @@
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject UserManager<ApplicationUser> UserManager
 
-<PageTitle>Редактирование - EventHub</PageTitle>
+<PageTitle>Редактирование мероприятия - EventHub</PageTitle>
 
 <div class="edit-container">
-    <h1>Редактирование мероприятия</h1>
+    <div class="edit-card">
+        <h1>Редактирование мероприятия</h1>
 
-    @if (eventItem == null)
-    {
-        <p>Загрузка...</p>
-    }
-    else if (!isAuthorized)
-    {
-        <p>У вас нет прав для редактирования этого мероприятия</p>
-        <button class="btn-primary" @onclick="GoBack">Назад</button>
-    }
-    else
-    {
-        <EditForm Model="eventItem" OnValidSubmit="SaveEvent">
-            <div class="form-group">
-                <label>Название</label>
-                <InputText @bind-Value="eventItem.Title" class="form-control" />
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="error-message">⚠️ @errorMessage</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(successMessage))
+        {
+            <div class="success-message">✅ @successMessage</div>
+        }
+
+        @if (isLoading)
+        {
+            <div class="loading-spinner">
+                <p>Загрузка мероприятия...</p>
             </div>
-
-            <div class="form-group">
-                <label>Описание</label>
-                <InputTextArea @bind-Value="eventItem.Description" class="form-control" rows="5" />
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Дата начала</label>
-                    <InputDate @bind-Value="eventItem.StartDate" class="form-control" />
-                </div>
-
-                <div class="form-group">
-                    <label>Дата окончания</label>
-                    <InputDate @bind-Value="eventItem.EndDate" class="form-control" />
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label>Место</label>
-                <InputText @bind-Value="eventItem.Location" class="form-control" />
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Макс. участников</label>
-                    <InputNumber @bind-Value="eventItem.MaxParticipants" class="form-control" />
-                </div>
-
-                <div class="form-group">
-                    <label>Цена (₽)</label>
-                    <InputNumber @bind-Value="eventItem.Price" class="form-control" />
-                </div>
+        }
+        else if (!isAuthorized)
+        {
+            <div class="error-message">
+                У вас нет прав для редактирования этого мероприятия.
             </div>
 
             <div class="form-actions">
-                <button type="button" class="btn-secondary" @onclick="GoBack">Отмена</button>
-                <button type="submit" class="btn-primary">Сохранить</button>
+                <button type="button" class="btn-secondary" @onclick="GoBack">Назад</button>
             </div>
-        </EditForm>
-    }
+        }
+        else
+        {
+            <EditForm Model="model" OnValidSubmit="SaveEvent">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="form-group">
+                    <label>Название</label>
+                    <InputText @bind-Value="model.Title" class="form-control" />
+                    <ValidationMessage For="@(() => model.Title)" />
+                </div>
+
+                <div class="form-group">
+                    <label>Описание</label>
+                    <InputTextArea @bind-Value="model.Description" class="form-control" rows="5" />
+                    <ValidationMessage For="@(() => model.Description)" />
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Дата</label>
+                        <InputDate @bind-Value="model.EventDate" class="form-control" />
+                        <ValidationMessage For="@(() => model.EventDate)" />
+                    </div>
+
+                    <div class="form-group">
+                        <label>Время</label>
+                        <InputText @bind-Value="model.EventTime" class="form-control" placeholder="Например: 14:30" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Место</label>
+                    <InputText @bind-Value="model.Location" class="form-control" />
+                    <ValidationMessage For="@(() => model.Location)" />
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Макс. участников</label>
+                        <InputNumber @bind-Value="model.MaxParticipants" class="form-control" />
+                        <ValidationMessage For="@(() => model.MaxParticipants)" />
+                    </div>
+
+                  
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" @onclick="GoBack" disabled="@isSaving">Отмена</button>
+                    <button type="submit" class="btn-primary" disabled="@isSaving">
+                        @(isSaving ? "Сохранение..." : "Сохранить")
+                    </button>
+                </div>
+            </EditForm>
+        }
+    </div>
 </div>
+
+<style>
+    .edit-container {
+        max-width: 820px;
+        margin: 2rem auto;
+        padding: 0 20px;
+    }
+
+    .edit-card {
+        background: white;
+        border-radius: 20px;
+        padding: 2rem;
+        box-shadow: 0 5px 20px rgba(143, 182, 255, 0.1);
+        border: 1px solid #d4e0f0;
+    }
+
+        .edit-card h1 {
+            color: #5f8fd9;
+            margin-top: 0;
+            margin-bottom: 1.5rem;
+        }
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
+        .form-group label {
+            color: #5f8fd9;
+            font-weight: 500;
+        }
+
+    .form-control {
+        padding: 0.8rem 1rem;
+        border: 2px solid #d4e0f0;
+        border-radius: 12px;
+        font-size: 1rem;
+        transition: all 0.3s;
+    }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #8fb6ff;
+            box-shadow: 0 0 0 3px rgba(143, 182, 255, 0.1);
+        }
+
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 1rem;
+        justify-content: flex-end;
+        margin-top: 1.5rem;
+    }
+
+    .btn-primary {
+        padding: 0.75rem 1.6rem;
+        background: linear-gradient(135deg, #5f8fd9, #8fb6ff);
+        color: white;
+        border: none;
+        border-radius: 30px;
+        cursor: pointer;
+    }
+
+    .btn-secondary {
+        padding: 0.75rem 1.6rem;
+        background: white;
+        color: #64748b;
+        border: 2px solid #d4e0f0;
+        border-radius: 30px;
+        cursor: pointer;
+    }
+
+    .error-message, .success-message {
+        margin-bottom: 1rem;
+        padding: 0.9rem 1rem;
+        border-radius: 12px;
+    }
+
+    .error-message {
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+    }
+
+    .success-message {
+        background: #ecfdf5;
+        color: #166534;
+        border: 1px solid #bbf7d0;
+    }
+
+   
+    
+</style>
 
 @code {
     [Parameter] public int Id { get; set; }
 
     private Event? eventItem;
-    private bool isAuthorized = false;
+    private bool isAuthorized;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+    private string? successMessage;
+
+    private EditEventModel model = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -89,27 +222,146 @@
 
     private async Task LoadEvent()
     {
-        eventItem = await EventService.GetEventByIdAsync(Id);
+        isLoading = true;
+        errorMessage = null;
 
-        if (eventItem != null)
+        try
         {
+            eventItem = await EventService.GetEventByIdAsync(Id);
+
+            if (eventItem == null)
+            {
+                errorMessage = "Мероприятие не найдено.";
+                return;
+            }
+
             var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
             var user = await UserManager.GetUserAsync(authState.User);
-            isAuthorized = user?.Id == eventItem.OrganizerId;
+
+            isAuthorized = user != null && user.Id == eventItem.OrganizerId;
+
+            if (!isAuthorized)
+                return;
+
+            model = new EditEventModel
+            {
+                Title = eventItem.Title,
+                Description = eventItem.Description,
+                EventDate = eventItem.StartDate.Date,
+                EventTime = eventItem.StartDate.ToString("HH:mm"),
+                Location = eventItem.Location,
+                MaxParticipants = eventItem.MaxParticipants,
+             
+            };
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Ошибка загрузки: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
         }
     }
 
     private async Task SaveEvent()
     {
-        if (eventItem != null && isAuthorized)
+        if (eventItem == null || !isAuthorized)
+            return;
+
+        errorMessage = null;
+        successMessage = null;
+        isSaving = true;
+
+        try
         {
-            await EventService.UpdateEventAsync(Id, eventItem);
-            NavigationManager.NavigateTo($"/event/{Id}");
+            if (!TimeOnly.TryParse(model.EventTime, out var parsedTime))
+            {
+                errorMessage = "Введите время в формате ЧЧ:мм, например 14:30.";
+                return;
+            }
+
+            var startDateTime = model.EventDate.Date.Add(parsedTime.ToTimeSpan());
+
+            if (startDateTime <= DateTime.Now)
+            {
+                errorMessage = "Дата и время мероприятия должны быть в будущем.";
+                return;
+            }
+
+            var updatedEvent = new Event
+            {
+                Id = eventItem.Id,
+                Title = model.Title.Trim(),
+                Description = model.Description.Trim(),
+                StartDate = startDateTime,
+                EndDate = startDateTime.AddHours(2),
+                Location = model.Location.Trim(),
+                MaxParticipants = model.MaxParticipants,
+                Price = model.Price,
+
+                OrganizerId = eventItem.OrganizerId,
+                CategoryId = eventItem.CategoryId,
+                CreatedAt = eventItem.CreatedAt,
+                UpdatedAt = DateTime.UtcNow,
+
+                ModerationStatus = EventModerationStatus.Pending,
+                Status = EventStatus.Draft,
+                ModeratedAt = null,
+                ModeratedById = null
+            };
+
+            var result = await EventService.UpdateEventAsync(Id, updatedEvent);
+
+            if (result == null)
+            {
+                errorMessage = "Не удалось сохранить изменения.";
+                return;
+            }
+
+            successMessage = "Изменения сохранены. Мероприятие отправлено на повторную модерацию.";
+            NavigationManager.NavigateTo("/profile");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Ошибка при сохранении: {ex.Message}";
+            Console.WriteLine(ex);
+        }
+        finally
+        {
+            isSaving = false;
         }
     }
 
     private void GoBack()
     {
-        NavigationManager.NavigateTo($"/event/{Id}");
+        NavigationManager.NavigateTo("/profile");
+    }
+
+    private class EditEventModel
+    {
+        [Required(ErrorMessage = "Введите название")]
+        [StringLength(200)]
+        public string Title { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Введите описание")]
+        [StringLength(1000)]
+        public string Description { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Укажите дату")]
+        public DateTime EventDate { get; set; } = DateTime.Today.AddDays(1);
+
+        [Required(ErrorMessage = "Укажите время")]
+        public string EventTime { get; set; } = "12:00";
+
+        [Required(ErrorMessage = "Укажите место")]
+        [StringLength(500)]
+        public string Location { get; set; } = string.Empty;
+
+        [Range(1, 100000, ErrorMessage = "Количество участников должно быть больше 0")]
+        public int MaxParticipants { get; set; } = 10;
+
+        [Range(0, 1000000, ErrorMessage = "Цена не может быть отрицательной")]
+        public decimal Price { get; set; }
     }
 }
